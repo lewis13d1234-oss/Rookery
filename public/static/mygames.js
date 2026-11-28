@@ -1,5 +1,5 @@
 // "My Games": local game history, stats and achievements. Everything lives in this browser's localStorage.
-import { h, clear, toast, confirmBox, download, ago } from '../util.js';
+import { h, clear, toast, confirmBox, download, ago, medal } from '../util.js';
 import { toPgn } from '/shared/pgn.js';
 import { LEVELS } from '/shared/engine.js';
 import { LESSONS } from '/data/lessons.js';
@@ -58,6 +58,6 @@ export default async function mygames(root, ctx) {
   root.append(h('h1', null, 'My games'), h('p', { class: 'muted' }, 'Saved in this browser only. Clearing site data removes them, so download a PGN of anything you want to keep.'),
     h('div', { class: 'grid-4' }, stat(c.games, 'Games finished'), stat(`${w}W ${d}D ${l}L`, 'Vs computer'), stat(Math.round(c.pz.rating || 1200), 'Puzzle rating'), stat(`${got.size}/${ACH.length}`, 'Achievements')),
     byLevel.some(Boolean) ? h('section', { class: 'card' }, h('h2', null, 'By computer level'), byLevel) : null,
-    h('section', { class: 'card' }, h('h2', null, 'Achievements'), h('div', { class: 'ach-grid' }, ACH.map(([id, ic, name, desc]) => h('div', { class: 'ach' + (got.has(id) ? '' : ' locked'), title: desc, style: got.has(id) ? {} : { opacity: .45 } }, h('span', { class: 'ach-icon' }, got.has(id) ? ic : '🔒'), h('span', null, name, h('span', { class: 'muted small block' }, desc)))))),
+    h('section', { class: 'card' }, h('h2', null, 'Achievements'), h('div', { class: 'medal-grid' }, ACH.map(([id, ic, name, desc]) => medal({ id, icon: ic, name, description: desc }, { locked: !got.has(id) })))),
     h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Game history'), c.list.length ? h('button', { class: 'btn small ghost', onclick: async () => { if (await confirmBox('Delete all saved games?', 'This cannot be undone.', 'Delete all')) { put([]); draw(); } } }, 'Clear all') : null), listBox));
 }

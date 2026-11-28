@@ -196,3 +196,27 @@ h1, h2, h3, .lead { overflow-wrap: break-word; hyphens: auto; } .hero-actions { 
 .owner-panel .op-stat { background: var(--bg, #14161c); border-radius: 8px; padding: .4rem; text-align: center; display: flex; flex-direction: column; } .owner-panel .op-stat b { font-size: 1.1rem; } .owner-panel .op-stat span { font-size: .7rem; opacity: .7; }
 .owner-panel .op-card { background: var(--bg, #14161c); border-radius: 8px; padding: .5rem; display: flex; flex-direction: column; gap: .3rem; } .owner-panel .op-card:empty { display: none; }
 .pinned-banner { background: #2a3350; color: #fff; }
+
+/* ---- Achievement medals ---- */
+.medal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; }
+.medal { --rim1: #d9955a; --rim2: #8a4f24; --glow: rgba(217,149,90,.45); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: .78rem; line-height: 1.2; outline: none; }
+.medal.silver { --rim1: #e9eef5; --rim2: #8d99ab; --glow: rgba(190,205,225,.45); } .medal.gold { --rim1: #ffe27a; --rim2: #c48a12; --glow: rgba(255,208,80,.55); } .medal.legend { --rim1: #ff7ad9; --rim2: #7a5cff; --glow: rgba(190,110,255,.6); }
+.medal-disc { position: relative; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(from 210deg, var(--rim1), var(--rim2), var(--rim1), var(--rim2), var(--rim1)); box-shadow: 0 0 0 2px rgba(0,0,0,.35), 0 6px 16px var(--glow); transition: transform .2s, box-shadow .2s; overflow: hidden; }
+.medal-disc::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #3a4052, #171a23 70%); box-shadow: inset 0 2px 6px rgba(0,0,0,.6); }
+.medal-disc::after { content: ""; position: absolute; top: -30%; left: -60%; width: 40%; height: 160%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: rotate(20deg); opacity: 0; }
+.medal-icon { position: relative; z-index: 1; font-size: 1.7rem; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.medal:hover .medal-disc, .medal:focus-visible .medal-disc { transform: translateY(-3px) scale(1.06); box-shadow: 0 0 0 2px rgba(0,0,0,.35), 0 10px 22px var(--glow); }
+.medal:hover .medal-disc::after, .medal:focus-visible .medal-disc::after { opacity: 1; animation: medal-shine .8s ease; }
+.medal.legend .medal-disc { animation: medal-pulse 2.6s ease-in-out infinite; }
+.medal-name { font-weight: 700; } .medal-desc { color: var(--muted, #98a0b3); font-size: .72rem; }
+.medal.locked { opacity: .5; filter: grayscale(.9); } .medal.locked .medal-disc { box-shadow: none; }
+@keyframes medal-shine { from { left: -60%; } to { left: 130%; } } @keyframes medal-pulse { 50% { box-shadow: 0 0 0 2px rgba(0,0,0,.35), 0 6px 24px var(--glow), 0 0 28px var(--glow); } }
+@media (prefers-reduced-motion: reduce) { .medal-disc, .medal-disc::after, .rbadge { animation: none !important; transition: none !important; } }
+
+/* ---- Role badges ---- */
+.rbadge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px; margin-left: 6px; border-radius: 99px; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; vertical-align: middle; color: #fff; border: 1px solid rgba(255,255,255,.25); }
+.rbadge.admin { background: linear-gradient(135deg, #e5484d, #9b1c2c); box-shadow: 0 0 10px rgba(229,72,77,.4); }
+.rbadge.mod { background: linear-gradient(135deg, #3e8bff, #2a50b8); box-shadow: 0 0 10px rgba(62,139,255,.35); }
+.rbadge.owner { color: #3a2500; border-color: #fff3b0; background: linear-gradient(110deg, #ffd34d 0%, #fff6c2 25%, #ffb300 50%, #fff6c2 75%, #ffd34d 100%); background-size: 250% 100%; animation: owner-shimmer 3s linear infinite; box-shadow: 0 0 12px rgba(255,200,40,.65), 0 0 2px #fff inset; }
+@keyframes owner-shimmer { to { background-position: -250% 0; } }
+.avatar.bot { background: linear-gradient(135deg, #3b4a6b, #1f2740); font-size: 1.1rem; display: inline-grid; place-items: center; border-radius: 50%; }

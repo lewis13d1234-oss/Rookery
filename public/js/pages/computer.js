@@ -35,7 +35,7 @@ function playGame(root, ctx, o) {
   const lvl = LEVELS.find((l) => l.id === o.level); const chess = new Chess(START_FEN); const cpuColor = o.human === 'w' ? 'b' : 'w';
   let over = null, thinking = false, viewPly = null, board, clocks = [o.initial * 1000, o.initial * 1000], last = Date.now(), timer = null, token = 0, hintArrow = false, dead = false, saved = false;
   const topClock = clockEl(), botClock = clockEl(), boardHost = h('div'), movesEl = h('div', { class: 'moves' }), banner = h('div'), status = h('div', { class: 'muted small' }), actions = h('div', { class: 'controls' });
-  const cpuStrip = playerStrip(h('span', { class: 'avatar init', style: { width: '34px', height: '34px', background: '#556' } }, '🤖'), h('strong', null, `Computer (${lvl.name})`), `≈${lvl.approxElo}`, o.human === 'w' ? topClock : botClock);
+  const cpuStrip = playerStrip(h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' } }, '🤖'), h('strong', null, `Computer (${lvl.name})`), `≈${lvl.approxElo}`, o.human === 'w' ? topClock : botClock);
   const meStrip = playerStrip(avatar(state.user || { username: 'You' }, 34), h('strong', null, state.user?.username || 'You'), '', o.human === 'w' ? botClock : topClock);
   const top = h('div'), bot = h('div'); top.append(cpuStrip); bot.append(meStrip);
   const navBtns = h('div', { class: 'nav-btns' }, [['⏮', () => goto(0)], ['◀', () => goto((viewPly ?? chess.ply) - 1)], ['▶', () => goto((viewPly ?? chess.ply) + 1)], ['⏭', () => goto(null)]].map(([t, f]) => h('button', { class: 'btn small', onclick: f }, t)));

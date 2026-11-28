@@ -39,8 +39,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await p.keyboard.press('End'); await p.waitForTimeout(300); ok(/mate|wins/i.test(await p.locator('.board-col .muted').first().innerText()), 'PGN loaded and stepped to the final mate');
   await p.keyboard.press('Home'); await p.click('button:has-text("Engine")'); await p.waitForSelector('.eval-num', { timeout: 20000 }); ok(true, 'engine evaluation shown: ' + (await p.locator('.eval-num').innerText()));
   // my games: the two-player game and computer game must be saved
-  await p.goto(FILE + '#/me'); await p.waitForSelector('.ach-grid'); const rows = await p.locator('.game-row').count(); ok(rows >= 1, 'My Games lists saved games: ' + rows);
-  ok((await p.locator('.ach:not(.locked) >> nth=0').count()) > 0 || (await p.locator('.ach').count()) === 19, 'achievements render (17)');
+  await p.goto(FILE + '#/me'); await p.waitForSelector('.medal-grid'); const rows = await p.locator('.game-row').count(); ok(rows >= 1, 'My Games lists saved games: ' + rows);
+  ok((await p.locator('.medal').count()) >= 17 && (await p.locator('.medal:not(.locked)').count()) >= 1, 'achievement medals render, earned ones unlocked');
   // profiles
   await p.goto(FILE + '#/profile'); await p.waitForSelector('.profile-head'); await p.fill('input[aria-label="Display name"]', 'Magnus'); await p.fill('textarea', 'Endgame fan'); await p.click('button:has-text("Save profile")');
   await p.waitForSelector('.profile-name:has-text("Magnus")'); ok((await p.locator('.profile-chip').innerText()).includes('Magnus'), 'profile renamed; header chip updates');

@@ -1,4 +1,4 @@
-import { h, clear, toast, modal, confirmBox, avatar, ago, fmtDate, CAT_ICON, cap, fmtTc, svgEl } from '../util.js';
+import { h, clear, toast, modal, confirmBox, avatar, medal, roleBadge, ago, fmtDate, CAT_ICON, cap, fmtTc, svgEl } from '../util.js';
 import { state, get, post, del, sendWs, on } from '../api.js';
 
 const CATS = ['bullet', 'blitz', 'rapid', 'classical', 'puzzle'];
@@ -52,7 +52,7 @@ export default async function profile(root, ctx) {
   root.append(
     h('section', { class: 'card profile-head' },
       avatar(u, 84),
-      h('div', { class: 'grow' }, h('h1', { class: 'profile-name' }, u.username, ' ', h('span', { title: u.country }, flag(u.country)), u.role !== 'user' ? h('span', { class: 'pill' }, u.role) : null, h('span', { class: 'dot ' + (u.online ? 'on' : ''), title: u.online ? 'Online' : 'Offline' })),
+      h('div', { class: 'grow' }, h('h1', { class: 'profile-name' }, u.username, ' ', h('span', { title: u.country }, flag(u.country)), roleBadge(u), h('span', { class: 'dot ' + (u.online ? 'on' : ''), title: u.online ? 'Online' : 'Offline' })),
         h('p', { class: u.bio ? '' : 'muted' }, u.bio || 'No bio yet.'),
         h('p', { class: 'muted small' }, 'Joined ' + new Date(u.created_at).toLocaleDateString([], { dateStyle: 'medium' }) + ' · ' + (u.online ? 'online now' : 'last seen ' + ago(u.last_seen))),
         u.status !== 'active' ? h('p', { class: 'loss' }, 'This account is ' + u.status + '.') : null, actions)),
@@ -61,7 +61,7 @@ export default async function profile(root, ctx) {
     h('div', { class: 'grid-2' },
       h('section', { class: 'card' }, h('h2', null, 'Recent games'), d.recent.length ? h('div', { class: 'col' }, d.recent.map(gameRow)) : h('p', { class: 'muted' }, 'No games yet.')),
       h('div', { class: 'col' },
-        h('section', { class: 'card' }, h('h2', null, 'Achievements ', h('span', { class: 'pill' }, d.achievements.length)), d.achievements.length ? h('div', { class: 'ach-grid' }, d.achievements.map((a) => h('div', { class: 'ach', title: a.description + ' — ' + fmtDate(a.ts) }, h('span', { class: 'ach-icon' }, a.icon || '🏅'), h('span', null, a.name)))) : h('p', { class: 'muted' }, 'None earned yet.')),
+        h('section', { class: 'card' }, h('h2', null, 'Achievements ', h('span', { class: 'pill' }, d.achievements.length)), d.achievements.length ? h('div', { class: 'medal-grid' }, d.achievements.map((a) => medal(a, { note: fmtDate(a.ts) }))) : h('p', { class: 'muted' }, 'None earned yet.')),
         h('section', { class: 'card' }, h('h2', null, 'Puzzles'), h('p', null, d.puzzles.solved, ' solved of ', d.puzzles.attempts, ' attempts')),
         d.clubs.length ? h('section', { class: 'card' }, h('h2', null, 'Clubs'), h('div', { class: 'row' }, d.clubs.map((c) => h('a', { class: 'chip', href: '#/clubs/' + c.id }, c.name)))) : null,
         d.friends.length ? h('section', { class: 'card' }, h('h2', null, 'Friends ', h('span', { class: 'pill' }, d.friends.length)), h('div', { class: 'row' }, d.friends.slice(0, 24).map((f) => h('a', { class: 'chip', href: '#/u/' + encodeURIComponent(f.username) }, avatar(f, 18), f.username)))) : null)));
