@@ -13,7 +13,15 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const open = (ck) => new Promise((res) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { cookie: ck, origin: base } }); ws.msgs = []; ws.on('message', (d) => ws.msgs.push(JSON.parse(d))); ws.on('open', () => res(ws)); });
   const wa = await open(A.ck), wb = await open(B.ck); const q = { t: 'quick', initial: 300, inc: 0, rated: false }; wa.send(JSON.stringify(q)); wb.send(JSON.stringify(q));
   let gm; for (let i = 0; i < 100 && !gm; i++) { gm = wa.msgs.find((m) => m.t === 'game'); await sleep(50); } const g = gm.game; const white = g.white.name === 'alpha1' ? wa : wb, black = white === wa ? wb : wa;
-  white.send(JSON.stringify({ t: 'move', id: g.id, uci: 'e2e4' })); await sleep(300); black.send(JSON.stringify({ t: 'move', id: g.id, uci: 'e7e5' })); await sleep(300); black.send(JSON.stringify({ t: 'resign', id: g.id })); await sleep(800);
+  // black's tab is in the background when white moves -> the tab title should flash
+  const bp = await (g.black.name === 'alpha1' ? A : B).c.newPage(); bp.on('pageerror', (e) => errs.push(e.message)); await bp.goto(`${base}/#/game/${g.id}`); await bp.waitForSelector('.board', { timeout: 8000 });
+  await bp.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); }); await sleep(300);
+  white.send(JSON.stringify({ t: 'move', id: g.id, uci: 'e2e4' })); await sleep(1500);
+  ok(/Your move|moved/.test(await bp.title()), 'background tab title flashes when it is your move (' + (await bp.title()) + ')');
+  await bp.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(300); ok(!/Your move|moved/.test(await bp.title()), 'and goes back to normal when you return');
+  await sleep(200);
+  // (e2e4 already played above)
+ await sleep(300); black.send(JSON.stringify({ t: 'move', id: g.id, uci: 'e7e5' })); await sleep(300); black.send(JSON.stringify({ t: 'resign', id: g.id })); await sleep(800);
   const w = g.white.name; const ins = await (await fetch(`${base}/api/users/${w}/insights`)).json(); ok(ins.total === 1 && ins.wins === 1 && ins.winRate === 100 && ins.bestStreak === 1, 'insights count the finished game');
   ok(ins.firstMove === 'e4', 'insights know the favourite first move (' + ins.firstMove + ')');
   const p = await (w === 'alpha1' ? A : B).c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await p.goto(`${base}/#/u/${w}`); await p.waitForSelector('.insights', { timeout: 8000 }); ok(/best win streak/.test(await p.textContent('.insights')), 'profile shows the Insights card');

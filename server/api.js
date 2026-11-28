@@ -42,6 +42,7 @@ function fullUser(u) {
 
 // ---------------------------------------------------------------- config
 const setting = (k, d = '') => q.get('SELECT value FROM settings WHERE key=?', k)?.value ?? d;
+export const applyFilter = () => { try { S.configureFilter({ swears: setting('swears', 'off') === 'on', words: setting('badwords', '') }); } catch { /* table not ready yet; applied again after start-up */ } };
 const setSetting = (k, v) => q.run('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', k, String(v));
 // Build id = hash of everything the browser loads, so it changes only when the site really changes (not on every restart).
 const BUILD = (() => { const h = crypto.createHash('sha1'); const walk = (d) => { for (const n of fs.readdirSync(d).sort()) { const f = path.join(d, n); const st = fs.statSync(f); if (st.isDirectory()) walk(f); else { h.update(f.slice(ROOT.length)); h.update(fs.readFileSync(f)); } } }; try { walk(path.join(ROOT, 'public')); walk(path.join(ROOT, 'shared')); } catch {} return h.digest('hex').slice(0, 12); })();
@@ -110,7 +111,7 @@ route('POST', '/api/auth/reset', { auth: false, rl: ['reset', 10, 3600_000] }, (
 // ---------------------------------------------------------------- me
 route('GET', '/api/me', { auth: false }, ({ user }) => ({ user: user ? fullUser(user) : null }));
 route('PUT', '/api/me', { auth: 'user', maxBody: 400_000 }, ({ user, body }) => {
-  const bio = body.bio != null ? vText(body.bio, { max: 300, field: 'Bio' }) : user.bio;
+  const bio = body.bio != null ? S.cleanChat(vText(body.bio, { max: 300, field: 'Bio' })) : user.bio;
   const country = body.country != null ? vText(String(body.country), { max: 2, field: 'Country' }).toUpperCase() : user.country;
   let avatar = user.avatar;
   if (body.avatar === null) avatar = null;
@@ -552,11 +553,14 @@ route('POST', '/api/owner/users/:name/kick', { auth: 'user' }, ({ user, params }
 });
 route('GET', '/api/owner/stats', { auth: 'user' }, ({ user }) => {
   needOwner(user); const c = (sql, ...a) => q.get(sql, ...a).n; const day = nowMs() - 864e5; let dbSize = 0; try { dbSize = fs.statSync(DB_PATH).size; } catch {}
-  return { build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), signupsOpen: setting('signups', 'open') === 'open' };
+  return { build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), signupsOpen: setting('signups', 'open') === 'open', swears: setting('swears', 'off') === 'on', badwords: setting('badwords', '') };
 });
 route('POST', '/api/owner/settings', { auth: 'user' }, ({ user, body }) => {
   needOwner(user);
   if (typeof body.pinned === 'string') { const t = body.pinned.trim() ? vText(body.pinned, { min: 1, max: 200, field: 'Pinned message' }) : ''; setSetting('pinned', t); audit(user, 'owner:pinned', '', t || '(cleared)'); }
+  if (typeof body.swears === 'boolean') { setSetting('swears', body.swears ? 'on' : 'off'); audit(user, 'owner:swear-filter', '', body.swears ? 'on' : 'off'); }
+  if (typeof body.badwords === 'string') { setSetting('badwords', body.badwords.slice(0, 2000)); audit(user, 'owner:badwords', '', 'updated'); }
+  applyFilter();
   if (typeof body.signupsOpen === 'boolean') { setSetting('signups', body.signupsOpen ? 'open' : 'closed'); audit(user, 'owner:signups', '', body.signupsOpen ? 'open' : 'closed'); }
   return { ok: true };
 });

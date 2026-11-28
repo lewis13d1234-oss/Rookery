@@ -1,3 +1,4 @@
+import { askNotifyPermission } from '../move-alert.js';
 import { h, clear, toast, avatar, tabs, pickFile, confirmBox } from '../util.js';
 import { state, get, put, post, del, setPrefs, refreshMe, BOARDS, BACKGROUNDS, PROFILE_THEMES, DEFAULT_PREFS } from '../api.js';
 import { PIECE_SETS, pieceSvg } from '../pieces.js';
@@ -6,7 +7,7 @@ import { play } from '../sound.js';
 const SOUND_PACKS = { wood: 'Wooden', soft: 'Soft', arcade: 'Arcade', none: 'Silent' };
 
 function toggle(label, key, hint) {
-  const inp = h('input', { type: 'checkbox', checked: !!state.prefs[key], onchange: () => setPrefs({ [key]: inp.checked }) });
+  const inp = h('input', { type: 'checkbox', checked: !!state.prefs[key], onchange: async () => { if (key === 'notify' && inp.checked && await askNotifyPermission() !== 'granted') { inp.checked = false; toast('Notifications are blocked in your browser settings. The tab title will still flash.', 'info'); } setPrefs({ [key]: inp.checked }); } });
   return h('label', { class: 'check setting' }, inp, h('span', null, h('strong', null, label), hint ? h('span', { class: 'muted small block' }, hint) : null));
 }
 
@@ -35,7 +36,7 @@ export default async function settings(root, ctx) {
       return [h('section', { class: 'card' }, h('h2', null, 'Sound'), toggle('Sound effects', 'sound'), h('label', { class: 'field' }, h('span', null, 'Volume'), vol), h('div', { class: 'field' }, h('span', null, 'Sound pack'), packs),
         h('div', { class: 'row' }, ['move', 'capture', 'check', 'castle', 'notify'].map((k) => h('button', { class: 'btn small', onclick: () => play(k) }, '▶ ' + k))))];
     },
-    gameplay() { return [h('section', { class: 'card' }, h('h2', null, 'Gameplay'), toggle('Auto-queen promotions', 'autoQueen', 'Promote to a queen without asking'), toggle('Confirm before resigning', 'confirmResign'))]; },
+    gameplay() { return [h('section', { class: 'card' }, h('h2', null, 'Gameplay'), toggle('Notify me when it is my move', 'notify', 'Flashes the tab title when you are in another tab; also shows a notification if your browser allows it.'), toggle('Auto-queen promotions', 'autoQueen', 'Promote to a queen without asking'), toggle('Confirm before resigning', 'confirmResign'))]; },
     profile() {
       const bio = h('textarea', { rows: 4, maxLength: 300, value: state.user.bio || '' }); const country = h('input', { maxLength: 2, value: state.user.country || '', placeholder: 'GB', style: { width: '5em', textTransform: 'uppercase' } });
       const av = h('div', { class: 'row' });

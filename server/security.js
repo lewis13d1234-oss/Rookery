@@ -121,5 +121,13 @@ export function chatAllowed(userId, text) {
   s.times.push(now);
   return { ok: true };
 }
-const BAD_WORDS = /\b(?:n[i1]gg[ae]r|f[a4]gg?[o0]t|k[i1]ke|retard)\w*\b/gi; // minimal slur mask; moderation relies on reports
-export const cleanChat = (t) => t.replace(BAD_WORDS, (m) => '*'.repeat(m.length));
+const BAD_WORDS = /\b(?:n[i1]gg[ae]r|f[a4]gg?[o0]t|k[i1]ke|retard)\w*\b/gi; // always masked
+const SWEARS = /\b(?:f+u+c+k+\w*|sh[i1]t\w*|b[i1]tch\w*|cunt\w*|bastard\w*|assh[o0]le\w*|dickhead\w*|wank\w*|twat\w*|prick\w*)\b/gi; // masked when the owner turns it on
+let swearsOn = false, extra = null;
+const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Owner settings: mask common swearing too, and any extra words (comma or line separated).
+export function configureFilter({ swears = false, words = '' } = {}) {
+  swearsOn = !!swears; const list = String(words).split(/[,\n]/).map((w) => w.trim()).filter((w) => w.length >= 2 && w.length <= 30);
+  extra = list.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + list.map(esc).join('|') + ')[\\p{L}\\p{N}]*', 'giu') : null;
+}
+export const cleanChat = (t) => { const m = (x) => '*'.repeat(x.length); let o = t.replace(BAD_WORDS, m); if (swearsOn) o = o.replace(SWEARS, m); if (extra) o = o.replace(extra, m); return o; };

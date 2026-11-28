@@ -3,6 +3,7 @@ import { state, get, post, on, sendWs, serverNow } from '../api.js';
 import { Board } from '../board.js';
 import { Chess } from '/shared/chess.js';
 import { soundForMove, play } from '../sound.js';
+import { yourMove, clearMoveAlert } from '../move-alert.js';
 import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from '../game-ui.js';
 
 export default async function game(root, ctx) {
@@ -115,6 +116,7 @@ export default async function game(root, ctx) {
     else if (m.ply <= chess.ply) { /* echo of our own optimistic move */ }
     else { sendWs({ t: 'get', id }); return; }
     G.uci = chess.historyUci(); G.moves = chess.history(); G.fen = m.fen; clocks = m.clocks; running = m.clockRunning; turn = m.turn; clockAt = serverNow(); G.canClaim = m.canClaim; G.drawOffer = null; refresh(viewPly == null);
+    if (!spectating && G.status === 'active' && turn === mine()) yourMove(mine() === 'w' ? G.black.name : G.white.name);
   }));
   unsubs.push(on('ws:end', (m) => { if (!mine_(m) || !G) return; G.status = m.status; G.result = m.result; G.reason = m.reason; G.ratingChange = m.ratingChange; clocks = m.clocks || clocks; running = false; ended = true; play(m.reason === 'checkmate' || m.reason === 'resignation' ? 'end' : 'end'); showEnd(); refresh(false); status.textContent = ''; }));
   unsubs.push(on('ws:draw_offer', (m) => { if (!mine_(m) || !G) return; G.drawOffer = m.by; drawActions(); if (m.by !== mine()) toast('Your opponent offers a draw', 'info'); }));

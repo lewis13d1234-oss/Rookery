@@ -21,6 +21,7 @@ async function render() {
   const ach = h('select', { 'aria-label': 'Achievement' }, info.achievements.map((a) => h('option', { value: a.id }, a.name)));
   const msg = h('input', { class: 'input', maxlength: 200, placeholder: 'Announcement for everyone online', 'aria-label': 'Announcement' }); const unrated = h('input', { type: 'checkbox', id: 'own-unr' });
   const pinned = h('input', { class: 'input', maxlength: 200, placeholder: 'Message shown to everyone who opens the site', 'aria-label': 'Pinned message', value: st.pinned || '' });
+  const words = h('textarea', { class: 'input', rows: 2, placeholder: 'Extra blocked words, separated by commas', 'aria-label': 'Blocked words', value: st.badwords || '' }); words.value = st.badwords || '';
   const card = h('div', { class: 'op-card small' });
   const lookup = async () => {
     clear(card); if (!who.value.trim()) return; lookedUp = who.value.trim();
@@ -52,6 +53,8 @@ async function render() {
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(async () => { const r = await post('/api/owner/broadcast', { text: msg.value }); msg.value = ''; return r; }, 'Announcement sent') }, 'Announce'), h('button', { class: 'btn small', title: 'Shows the "new version, refresh" bar to everyone online', onclick: run(() => post('/api/owner/refresh-all'), (r) => `Refresh prompt sent to ${r.online} online`) }, 'Ask all to refresh')),
       pinned, h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(() => post('/api/owner/settings', { pinned: pinned.value }), () => (pinned.value.trim() ? 'Pinned message saved' : 'Pinned message cleared')) }, 'Save pinned message'), h('button', { class: 'btn small ghost', onclick: run(() => post('/api/owner/settings', { pinned: '' }), 'Pinned message cleared') }, 'Clear')),
       h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: st.signupsOpen, 'aria-label': 'Sign-ups open', onchange: (e) => run(() => post('/api/owner/settings', { signupsOpen: !!e.target.checked }), 'Sign-up setting saved')() }), h('span', null, 'New sign-ups are open')),
+      h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: st.swears, 'aria-label': 'Mask swearing', onchange: (e) => run(() => post('/api/owner/settings', { swears: !!e.target.checked }), 'Chat filter saved')() }), h('span', null, 'Also mask common swearing in chat')),
+      words, h('button', { class: 'btn small', onclick: run(() => post('/api/owner/settings', { badwords: words.value }), 'Blocked words saved') }, 'Save blocked words'),
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(() => post('/api/owner/backup-now'), (r) => r.ok ? 'Backup saved' : 'Backup failed: ' + (r.error || 'see logs')) }, 'Back up now')),
       h('p', { class: 'muted small' }, 'All actions are in the audit log.')));
 }

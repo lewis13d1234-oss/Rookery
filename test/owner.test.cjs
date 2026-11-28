@@ -49,5 +49,9 @@ const call = async (cookie, method, u, b) => { const r = await fetch(`http://127
   const rn2 = await call(o.ck, 'POST', '/api/owner/users/newcomer/rename', { username: 'player1' }); t('rename refuses a taken name', rn2.s === 409);
   await call(o.ck, 'POST', '/api/owner/users/newcomer/rating', { category: 'blitz', rating: 2500 }); await call(o.ck, 'POST', '/api/owner/users/newcomer/reset-ratings'); const lu2 = await call(o.ck, 'GET', '/api/owner/users/newcomer'); t('reset ratings', lu2.j.ratings.every((r) => r.rating === 1500));
   t('clear lobby', (await call(o.ck, 'POST', '/api/owner/seeks/clear')).s === 200);
+  // --- chat filter
+  await call(o.ck, 'POST', '/api/owner/settings', { swears: true, badwords: 'zorp, blarg' });
+  const bio1 = await call(p1.ck, 'PUT', '/api/me', { bio: 'what the fuck zorp ok' }); const prof = await call('', 'GET', '/api/users/player1'); t('filter masks swearing and owner words in bios', /what the \*{4} \*{4} ok/.test(prof.j.user.bio));
+  await call(o.ck, 'POST', '/api/owner/settings', { swears: false }); await call(p1.ck, 'PUT', '/api/me', { bio: 'fuck zorp' }); const prof2 = await call('', 'GET', '/api/users/player1'); t('swearing filter can be turned off (owner words stay)', /^fuck \*{4}$/.test(prof2.j.user.bio));
   console.log(ok + ' passed, ' + bad + ' failed'); p.kill(); process.exit(bad ? 1 : 0);
 })();
