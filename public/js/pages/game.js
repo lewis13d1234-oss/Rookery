@@ -74,6 +74,8 @@ export default async function game(root, ctx) {
     if (G.status === 'finished' || G.status === 'aborted') {
       if (m && !G.tournamentId && G.white.id && G.black.id) { const mr = G.rematch[m]; actions.append(h('button', { class: 'btn primary', disabled: mr, onclick: () => sendWs({ t: 'rematch', id }) }, mr ? 'Rematch requested…' : G.rematch[m === 'w' ? 'b' : 'w'] ? '↻ Accept rematch' : '↻ Rematch')); }
       actions.append(h('a', { class: 'btn', href: '#/analysis/' + id }, '🔍 Analyse'), h('button', { class: 'btn', onclick: async () => { const r = await fetch(`/api/games/${id}/pgn`); download(`rookery-${id}.pgn`, await r.text()); } }, '⬇ PGN'));
+      actions.append(h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(viewPly == null ? chess.fen() : fenAt(viewPly)); toast('Position (FEN) copied', 'success'); } catch { toast('Could not copy; your browser blocked it', 'error'); } } }, '\ud83d\udccb FEN'),
+        h('button', { class: 'btn', onclick: async () => { const url = location.origin + '/#/game/' + id; try { if (navigator.share) await navigator.share({ title: 'Rookery game', text: `${G.white.name} v ${G.black.name} on Rookery`, url }); else { await navigator.clipboard.writeText(url); toast('Link copied', 'success'); } } catch { /* cancelled */ } } }, '\ud83d\udd17 Share'));
       if (G.tournamentId) actions.append(h('a', { class: 'btn', href: '#/tournaments/' + G.tournamentId }, '🏆 Tournament'));
     }
     if (m && G.status !== 'waiting') { const opp = m === 'w' ? G.black : G.white; if (opp.id) actions.append(h('button', { class: 'btn ghost small', onclick: () => reportDlg(opp.name) }, '⚠ Report')); }

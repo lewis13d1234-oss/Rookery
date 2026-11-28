@@ -220,3 +220,12 @@ h1, h2, h3, .lead { overflow-wrap: break-word; hyphens: auto; } .hero-actions { 
 .rbadge.owner { color: #3a2500; border-color: #fff3b0; background: linear-gradient(110deg, #ffd34d 0%, #fff6c2 25%, #ffb300 50%, #fff6c2 75%, #ffd34d 100%); background-size: 250% 100%; animation: owner-shimmer 3s linear infinite; box-shadow: 0 0 12px rgba(255,200,40,.65), 0 0 2px #fff inset; }
 @keyframes owner-shimmer { to { background-position: -250% 0; } }
 .avatar.bot { background: linear-gradient(135deg, #3b4a6b, #1f2740); font-size: 1.1rem; display: inline-grid; place-items: center; border-radius: 50%; }
+
+/* ---- Profile insights ---- */
+.insights { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
+.insight { background: var(--card2, #232733); border: 1px solid var(--line, #2c3140); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; } .insight b { font-size: 1.35rem; } .insight span { font-size: .8rem; color: var(--muted, #98a0b3); } .insight small { font-size: .72rem; opacity: .7; }
+.wdl { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--line, #2c3140); } .wdl i { display: block; min-width: 0; } .wdl .w { background: #3fb67a; } .wdl .d { background: #8e96a8; } .wdl .l { background: #e5484d; } .wdl-key { margin-top: 6px; }
+
+/* ---- Shortcuts dialog ---- */
+.shortcuts h4 { margin: 0 0 .4rem; } .shortcuts dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; align-items: center; } .shortcuts dd { margin: 0; color: var(--muted, #98a0b3); }
+kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line, #2c3140); border-bottom-width: 3px; background: var(--card2, #232733); white-space: nowrap; }

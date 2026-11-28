@@ -188,6 +188,21 @@ function gamePgn(r) {
   const res = r.result || '*';
   return toPgn({ headers: { Event: `Rookery ${r.rated ? 'rated' : 'casual'} ${r.category}`, Site: 'Rookery', Date: new Date(r.created_at).toISOString().slice(0, 10).replace(/-/g, '.'), White: r.white_name, Black: r.black_name, TimeControl: `${r.tc_initial}+${r.tc_inc}`, Termination: r.reason || '', ...(r.white_rating_before ? { WhiteElo: Math.round(r.white_rating_before), BlackElo: Math.round(r.black_rating_before) } : {}) }, moves: JSON.parse(r.moves), result: res, fen: r.start_fen });
 }
+route('GET', '/api/users/:name/insights', { auth: false }, ({ params }) => {
+  const u = userByName(params.name);
+  const rows = q.all("SELECT id, white_id, result, category FROM games WHERE (white_id=? OR black_id=?) AND status='finished' AND result IS NOT NULL AND result<>'*' ORDER BY created_at", u.id, u.id);
+  const empty = () => ({ games: 0, wins: 0, draws: 0, losses: 0 }); const col = { white: empty(), black: empty() }, cats = {}; let cur = 0, best = 0;
+  for (const g of rows) {
+    const white = g.white_id === u.id, out = g.result === '1/2-1/2' ? 'draws' : (g.result === '1-0') === white ? 'wins' : 'losses'; const c = col[white ? 'white' : 'black'];
+    c.games++; c[out]++; cats[g.category] = (cats[g.category] || 0) + 1; if (out === 'wins') { cur++; best = Math.max(best, cur); } else cur = 0;
+  }
+  const len = q.get("SELECT AVG(n) a, MIN(CASE WHEN w=1 THEN n END) fast FROM (SELECT g.id, COUNT(*) n, CASE WHEN (g.white_id=? AND g.result='1-0') OR (g.black_id=? AND g.result='0-1') THEN 1 ELSE 0 END w FROM games g JOIN moves m ON m.game_id=g.id WHERE (g.white_id=? OR g.black_id=?) AND g.status='finished' GROUP BY g.id)", u.id, u.id, u.id, u.id);
+  const fav = (sql) => q.get(sql, u.id) || null;
+  const first = fav("SELECT m.san, COUNT(*) c FROM games g JOIN moves m ON m.game_id=g.id AND m.ply=1 WHERE g.white_id=? AND g.status='finished' GROUP BY m.san ORDER BY c DESC LIMIT 1");
+  const reply = fav("SELECT m.san, COUNT(*) c FROM games g JOIN moves m ON m.game_id=g.id AND m.ply=2 WHERE g.black_id=? AND g.status='finished' GROUP BY m.san ORDER BY c DESC LIMIT 1");
+  const total = col.white.games + col.black.games, wins = col.white.wins + col.black.wins, draws = col.white.draws + col.black.draws;
+  return { total, wins, draws, losses: total - wins - draws, winRate: total ? Math.round((100 * (wins + draws / 2)) / total) : null, white: col.white, black: col.black, currentStreak: cur, bestStreak: best, avgMoves: len?.a ? Math.round(len.a / 2) : null, fastestWin: len?.fast ? Math.ceil(len.fast / 2) : null, firstMove: first?.san || null, reply: reply?.san || null, categories: cats };
+});
 route('GET', '/api/users/:name/games', { auth: false }, ({ params, query }) => {
   const u = userByName(params.name);
   const lim = Math.min(50, Number(query.limit) || 20), off = Math.max(0, Number(query.offset) || 0);

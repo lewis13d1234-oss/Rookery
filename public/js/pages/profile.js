@@ -37,7 +37,14 @@ export default async function profile(root, ctx) {
   draw();
 
   const ratings = Object.fromEntries(d.ratings.map((r) => [r.category, r]));
-  let cat = 'blitz'; const chartBox = h('div');
+  let cat = 'blitz'; const chartBox = h('div'); const insightsHost = h('div');
+  get(`/api/users/${encodeURIComponent(u.username)}/insights`).then((n) => {
+    if (!n.total) return; const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-'); const tile = (k, v, sub) => h('div', { class: 'insight' }, h('b', null, v), h('span', null, k), sub ? h('small', null, sub) : null);
+    const bar = h('div', { class: 'wdl', role: 'img', 'aria-label': `${n.wins} wins, ${n.draws} draws, ${n.losses} losses` }, h('i', { class: 'w', style: { flex: n.wins } }), h('i', { class: 'd', style: { flex: n.draws } }), h('i', { class: 'l', style: { flex: n.losses } }));
+    insightsHost.append(h('section', { class: 'card' }, h('h2', null, 'Insights'), bar, h('div', { class: 'muted small wdl-key' }, `${n.wins} won \u00b7 ${n.draws} drawn \u00b7 ${n.losses} lost`),
+      h('div', { class: 'insights' }, tile('score', n.winRate + '%', 'wins + half draws'), tile('as White', pct(n.white.wins, n.white.games), n.white.games + ' games'), tile('as Black', pct(n.black.wins, n.black.games), n.black.games + ' games'), tile('best win streak', n.bestStreak, n.currentStreak ? n.currentStreak + ' now' : ''),
+        tile('average game', n.avgMoves ? n.avgMoves + ' moves' : '-'), tile('fastest win', n.fastestWin ? n.fastestWin + ' moves' : '-'), n.firstMove ? tile('favourite first move', n.firstMove) : null, n.reply ? tile('favourite reply', n.reply) : null)));
+  }).catch(() => {});
   const catTabs = h('div', { class: 'seg' }, CATS.map((c) => h('button', { class: c === cat ? 'active' : '', onclick: (e) => { cat = c; [...catTabs.children].forEach((b) => b.classList.toggle('active', b === e.currentTarget)); clear(chartBox); chartBox.append(ratingChart(d.ratingHistory, cat)); } }, cap(c))));
   chartBox.append(ratingChart(d.ratingHistory, cat));
 
@@ -58,6 +65,7 @@ export default async function profile(root, ctx) {
         u.status !== 'active' ? h('p', { class: 'loss' }, 'This account is ' + u.status + '.') : null, actions)),
     h('section', { class: 'grid-4 rating-cards' }, CATS.map((c) => { const r = ratings[c]; return h('div', { class: 'card stat' }, h('div', { class: 'muted small' }, CAT_ICON[c] + ' ' + cap(c)), h('div', { class: 'big' }, r ? Math.round(r.rating) : 1500, r && r.rd > 110 ? h('span', { class: 'muted small', title: 'Provisional rating' }, '?') : null), h('div', { class: 'muted small' }, r ? `${r.games} games · ${r.wins}W ${r.draws}D ${r.losses}L` : 'unrated')); })),
     h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Rating history'), catTabs), chartBox),
+    insightsHost,
     h('div', { class: 'grid-2' },
       h('section', { class: 'card' }, h('h2', null, 'Recent games'), d.recent.length ? h('div', { class: 'col' }, d.recent.map(gameRow)) : h('p', { class: 'muted' }, 'No games yet.')),
       h('div', { class: 'col' },

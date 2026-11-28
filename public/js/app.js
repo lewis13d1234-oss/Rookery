@@ -1,5 +1,6 @@
 import { h, $, clear, toast, avatar, spinner, errorBox, debounce } from './util.js';
 import { startOwnerPanel } from './owner-panel.js';
+import { startShortcuts } from './shortcuts.js';
 import { state, get, post, refreshMe, loadPrefs, applyPrefs, setPrefs, connectWs, initGlobalHandlers, on, sendWs } from './api.js';
 
 // Native append()/prepend() stringify null/false; make optional children (cond ? node : null) safe everywhere.
@@ -102,7 +103,7 @@ async function boot() {
   initGlobalHandlers(navigate);
   connectWs();
   on('user', () => connectWs());
-  startOwnerPanel();
+  startOwnerPanel(); startShortcuts();
   window.addEventListener('hashchange', route);
   window.addEventListener('keydown', (e) => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); $('.search-input')?.focus(); } });
   route();
@@ -114,3 +115,4 @@ import('./update-check.js').then(({ startUpdateCheck, showBanner }) => get('/api
   let seen = ''; try { seen = localStorage.getItem('rk_pinned_seen') || ''; } catch { /* ignore */ }
   if (c.pinned && c.pinned !== seen) showBanner('pinned-banner', c.pinned, [['OK', (b) => { b.remove(); try { localStorage.setItem('rk_pinned_seen', c.pinned); } catch { /* ignore */ } }]]);
 })).catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
