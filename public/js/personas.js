@@ -12,3 +12,6 @@ const SAY = {
   6: { start: 'Calculating. Good luck, human.', win: 'Outcome: victory. Thank you for playing.', lose: 'Unexpected result. Recalibrating.', draw: 'Result: draw. Within expected range.' },
 };
 export const quip = (id, kind) => (SAY[id] || SAY[3])[kind];
+
+/** The character's name and line as two text nodes, so each can be translated on its own. */
+export const saying = (id, kind) => { const { icon, name } = persona(id); const f = document.createDocumentFragment(); const a = document.createElement('span'); a.textContent = `${icon} ${name}: `; const b = document.createElement('span'); b.textContent = quip(id, kind); f.append(a, b); return f; };
