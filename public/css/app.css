@@ -243,3 +243,7 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .faq summary { cursor: pointer; font-weight: 600; }
 .faq p { margin: .5rem 0 0; }
 .support-link { white-space: nowrap; }
+
+/* Daily streak */
+.streak-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: 1rem; padding: .45rem .8rem; border-radius: 999px; border: 1px solid var(--border, #8884); background: var(--card, #8881); }
+.streak-flame { font-size: 1.15rem; }

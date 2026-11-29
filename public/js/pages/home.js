@@ -1,3 +1,4 @@
+import { streakChip } from '../streak.js';
 import { h, avatar, fmtTc, CAT_ICON, ago } from '../util.js';
 import { Board } from '../board.js';
 import { Chess } from '/shared/chess.js';
@@ -18,7 +19,7 @@ export default async function home(root, ctx) {
         h('h1', null, 'Chess for everyone. ', h('em', null, 'Everything free.')),
         h('p', { class: 'lead' }, 'Play live games, beat the computer, train with puzzles, learn from lessons, analyse your games and join tournaments. No ads. No premium tier. No locked features — ever.'),
         h('div', { class: 'hero-actions' }, cta),
-        h('div', { class: 'promise' }, h('span', null, 'No subscriptions'), h('span', null, 'No ads'), h('span', null, 'Every feature unlocked'), h('span', null, 'Open source'))),
+        h('div', { class: 'promise' }, h('span', null, 'No subscriptions'), h('span', null, 'No ads'), h('span', null, 'Every feature unlocked'), h('span', null, 'Open source')), streakChip()),
       h('div', null, boardHost, h('p', { class: 'muted center small', style: { marginTop: '10px' } }, 'The Opera Game, Paris 1858 — Morphy vs. Duke of Brunswick & Count Isouard'))),
   );
   // animated demo game
