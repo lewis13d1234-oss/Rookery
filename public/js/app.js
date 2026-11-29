@@ -110,6 +110,7 @@ async function boot() {
 }
 boot();
 import('./update-check.js').then(({ startUpdateCheck, showBanner }) => get('/api/config').then((c) => {
+  if (c.support) document.querySelectorAll('.support-link').forEach((a) => { a.textContent = 'Support: ' + c.support; });
   startUpdateCheck({ current: c.build, fetchLatest: async () => (await get('/api/config')).build });
   // Message pinned by the owner: shown on every visit until the person presses OK (once per message).
   let seen = ''; try { seen = localStorage.getItem('rk_pinned_seen') || ''; } catch { /* ignore */ }

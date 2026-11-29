@@ -12,14 +12,16 @@ const FAQ = [
 ];
 
 export default async function support(root) {
-  const mail = (subject) => `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
-  const copy = async () => { try { await navigator.clipboard.writeText(SUPPORT_EMAIL); toast('Email copied', 'ok'); } catch (e) { toast(SUPPORT_EMAIL); } };
+  let email = SUPPORT_EMAIL;
+  try { const r = await fetch('/api/config', { cache: 'no-store' }); if (r.ok) { const c = await r.json(); if (c.support) email = c.support; } } catch (e) { /* standalone edition: use the default */ }
+  const mail = (subject) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
+  const copy = async () => { try { await navigator.clipboard.writeText(email); toast('Email copied', 'ok'); } catch (e) { toast(email); } };
   root.append(h('div', { class: 'page support-page' },
     h('h1', null, 'Support'),
     h('p', { class: 'muted' }, 'Stuck, found a bug or want to say hello? Email us and a real person will reply.'),
     h('div', { class: 'card support-card' },
       h('div', { class: 'muted' }, 'Support email'),
-      h('a', { class: 'support-mail mono', href: mail('Rookery support') }, SUPPORT_EMAIL),
+      h('a', { class: 'support-mail mono', href: mail('Rookery support') }, email),
       h('div', { class: 'row' },
         h('a', { class: 'btn primary', href: mail('Rookery support') }, 'Write an email'),
         h('button', { class: 'btn', type: 'button', onclick: copy }, 'Copy address'),
