@@ -21,7 +21,7 @@ export default async function computer(root, ctx) {
   drawSetup();
   setup.append(h('h1', null, 'Play the computer'), h('p', { class: 'muted' }, 'Free, unlimited games against the Rookery engine, right in your browser. Strength labels are rough estimates, not measured ratings.'),
     h('h3', null, 'Strength'), levelBox, h('h3', { style: { marginTop: '16px' } }, 'You play'), colorBox, h('h3', { style: { marginTop: '16px' } }, 'Clock'), tcBox,
-    h('div', { style: { marginTop: '20px' } }, h('button', { class: 'btn primary large', onclick: () => start() }, 'Start game')));
+    h('div', { style: { marginTop: '20px' } }, h('button', { class: 'btn primary large', onclick: () => start() }, 'Start game'), ' ', h('a', { class: 'btn large', href: '#/botmatch' }, '🤖 Watch two computers play')));
   root.append(setup);
   let cleanup = () => {};
   function start() {
