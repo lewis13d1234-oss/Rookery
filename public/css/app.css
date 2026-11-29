@@ -252,3 +252,4 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .quick-chat { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0; }
 .quick-chat .btn { padding: 2px 8px; }
 .result-banner .quip { margin-top: .4rem; font-style: italic; }
+.about-sec { margin: 1rem 0; } .about-sec p { margin: .4rem 0 0; }
