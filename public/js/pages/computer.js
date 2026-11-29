@@ -4,6 +4,7 @@ import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
 import { toPgn } from '/shared/pgn.js';
 import { soundForMove, play } from '../sound.js';
+import { persona } from '../personas.js';
 import { engineMove, analyse, cancelEngine, LEVELS } from '../engine-client.js';
 import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from '../game-ui.js';
 
@@ -14,7 +15,7 @@ export default async function computer(root, ctx) {
   const setup = h('div', { class: 'card setup' });
   const levelBox = h('div', { class: 'levels' }), colorBox = h('div', { class: 'seg' }), tcBox = h('div', { class: 'seg' });
   const drawSetup = () => {
-    clear(levelBox); for (const l of LEVELS) levelBox.append(h('button', { class: 'level' + (l.id === level ? ' active' : ''), onclick: () => { level = l.id; localStorage.setItem('rk_level', level); drawSetup(); } }, h('strong', null, l.name), h('span', { class: 'muted small' }, '≈' + l.approxElo)));
+    clear(levelBox); for (const l of LEVELS) levelBox.append(h('button', { class: 'level' + (l.id === level ? ' active' : ''), onclick: () => { level = l.id; localStorage.setItem('rk_level', level); drawSetup(); } }, h('span', { 'aria-hidden': 'true' }, persona(l.id).icon + ' '), h('strong', null, l.name), h('span', { class: 'muted small' }, ' ' + persona(l.id).name + ' · ≈' + l.approxElo)));
     clear(colorBox); for (const [c, t] of [['w', '♔ White'], ['r', '🎲 Random'], ['b', '♚ Black']]) colorBox.append(h('button', { class: color === c ? 'active' : '', onclick: () => { color = c; drawSetup(); } }, t));
     clear(tcBox); TCS.forEach(([t], i) => tcBox.append(h('button', { class: tcIdx === i ? 'active' : '', onclick: () => { tcIdx = i; drawSetup(); } }, t)));
   };
@@ -35,7 +36,7 @@ function playGame(root, ctx, o) {
   const lvl = LEVELS.find((l) => l.id === o.level); const chess = new Chess(START_FEN); const cpuColor = o.human === 'w' ? 'b' : 'w';
   let over = null, thinking = false, viewPly = null, board, clocks = [o.initial * 1000, o.initial * 1000], last = Date.now(), timer = null, token = 0, hintArrow = false, dead = false, saved = false;
   const topClock = clockEl(), botClock = clockEl(), boardHost = h('div'), movesEl = h('div', { class: 'moves' }), banner = h('div'), status = h('div', { class: 'muted small' }), actions = h('div', { class: 'controls' });
-  const cpuStrip = playerStrip(h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' } }, '🤖'), h('strong', null, `Computer (${lvl.name})`), `≈${lvl.approxElo}`, o.human === 'w' ? topClock : botClock);
+  const cpuStrip = playerStrip(h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' } }, persona(o.level).icon), h('strong', null, `${persona(o.level).name} (${lvl.name})`), `≈${lvl.approxElo}`, o.human === 'w' ? topClock : botClock);
   const meStrip = playerStrip(avatar(state.user || { username: 'You' }, 34), h('strong', null, state.user?.username || 'You'), '', o.human === 'w' ? botClock : topClock);
   const top = h('div'), bot = h('div'); top.append(cpuStrip); bot.append(meStrip);
   const navBtns = h('div', { class: 'nav-btns' }, [['⏮', () => goto(0)], ['◀', () => goto((viewPly ?? chess.ply) - 1)], ['▶', () => goto((viewPly ?? chess.ply) + 1)], ['⏭', () => goto(null)]].map(([t, f]) => h('button', { class: 'btn small', onclick: f }, t)));

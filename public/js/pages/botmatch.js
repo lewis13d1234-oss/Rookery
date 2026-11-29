@@ -5,6 +5,7 @@ import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
 import { toPgn } from '/shared/pgn.js';
 import { soundForMove } from '../sound.js';
+import { persona } from '../personas.js';
 import { engineMove, cancelEngine, LEVELS } from '../engine-client.js';
 import { moveList, captured, resultText } from '../game-ui.js';
 
@@ -16,7 +17,7 @@ export default async function botmatch(root, ctx) {
   const boardHost = h('div'), movesEl = h('div', { class: 'moves' }), status = h('div', { class: 'muted small', role: 'status' }), banner = h('div'), caps = h('div', { class: 'muted small' }), controls = h('div', { class: 'controls' }), setup = h('div', { class: 'card' });
   const seg = (title, get, set, items) => h('div', { class: 'field' }, h('span', null, title), h('div', { class: 'seg' }, items.map(([id, label]) => h('button', { class: 'btn small' + (get() === id ? ' primary' : ''), type: 'button', 'aria-pressed': get() === id, onclick: () => { set(id); drawSetup(); } }, label))));
   function drawSetup() {
-    clear(setup); const lvls = LEVELS.map((l) => [l.id, `${l.name} (≈${l.approxElo})`]);
+    clear(setup); const lvls = LEVELS.map((l) => [l.id, `${persona(l.id).icon} ${persona(l.id).name} (≈${l.approxElo})`]);
     setup.append(h('h3', null, 'Choose the players'), seg('White', () => white, (v) => { white = v; }, lvls), seg('Black', () => black, (v) => { black = v; }, lvls), seg('Speed', () => speed, (v) => { speed = v; }, SPEEDS.map(([n], i) => [i, n])));
   }
   function refresh() {
@@ -37,7 +38,7 @@ export default async function botmatch(root, ctx) {
   function reset() { running = false; token++; cancelEngine(); chess = new Chess(START_FEN); over = null; clear(banner); status.textContent = ''; refresh(); }
   function finish(result, reason) {
     over = { result, reason }; running = false; token++; cancelEngine(); status.textContent = '';
-    const r = resultText(result, reason, 'w'); clear(banner); banner.append(h('div', { class: 'result-banner' }, h('h3', null, result === '1-0' ? `White wins (${lv(white).name})` : result === '0-1' ? `Black wins (${lv(black).name})` : 'Draw'), h('div', { class: 'muted' }, `${result} · ${r.sub || reason}`))); refresh();
+    const r = resultText(result, reason, 'w'); clear(banner); banner.append(h('div', { class: 'result-banner' }, h('h3', null, result === '1-0' ? `${persona(white).name} wins as White` : result === '0-1' ? `${persona(black).name} wins as Black` : 'Draw'), h('div', { class: 'muted' }, `${result} · ${r.sub || reason}`))); refresh();
   }
   async function go() {
     if (running) return; running = true; const my = ++token; drawControls();
@@ -45,7 +46,7 @@ export default async function botmatch(root, ctx) {
       const st = chess.status(); if (st.over) return finish(st.result, st.reason);
       if (chess.ply >= MAX_PLY) return finish('1/2-1/2', 'move limit');
       const cl = chess.claimableDraw(); if (cl) return finish('1/2-1/2', cl === 'threefold' ? 'threefold' : 'fifty');
-      const side = chess.turnColor(), level = side === 'w' ? white : black; status.textContent = `${side === 'w' ? 'White' : 'Black'} (${lv(level).name}) is thinking…`;
+      const side = chess.turnColor(), level = side === 'w' ? white : black; status.textContent = `${persona(level).name} (${side === 'w' ? 'White' : 'Black'}) is thinking…`;
       const t0 = Date.now();
       try {
         const r = await engineMove(chess.fen(), level, speed === 0 ? 150 : null); if (dead || my !== token) return;
