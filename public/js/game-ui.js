@@ -10,7 +10,10 @@ export function moveList(el, sans, cur, onSelect, startTurn = 'w', startNum = 1)
     if ((k + off) % 2 === 0) el.append(h('span', { class: 'n' }, startNum + Math.floor((k + off) / 2) + '.'));
     el.append(h('span', { class: 'm' + (k + 1 === cur ? ' cur' : ''), onclick: () => onSelect(k + 1), dataset: { ply: k + 1 } }, s));
   });
-  const c = el.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'nearest' }); else el.scrollTop = el.scrollHeight;
+  const c = el.querySelector('.cur'); if (c) { // scroll only the move list itself (scrollIntoView would also drag the whole page)
+    const top = c.offsetTop - el.offsetTop, bottom = top + c.offsetHeight;
+    if (top < el.scrollTop) el.scrollTop = top; else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight;
+  } else el.scrollTop = el.scrollHeight;
 }
 /** captured pieces & material balance from a FEN → {w: 'string of pieces white captured', b:…, diff} (diff>0 white ahead) */
 export function captured(fen) {
