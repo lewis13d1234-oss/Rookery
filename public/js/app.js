@@ -9,7 +9,7 @@ for (const m of ['append', 'prepend']) { const orig = Element.prototype[m]; Elem
 const ROUTES = [
   ['/', 'home'], ['/play', 'play'], ['/watch', 'play', 'watch'], ['/play/computer', 'computer'], ['/game/:id', 'game'], ['/join/:code', 'game', 'join'],
   ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
-  ['/analysis', 'analysis'], ['/analysis/:id', 'analysis'], ['/u/:name', 'profile'], ['/leaderboard', 'leaderboard'],
+  ['/analysis', 'analysis'], ['/editor', 'editor'], ['/analysis/:id', 'analysis'], ['/u/:name', 'profile'], ['/leaderboard', 'leaderboard'],
   ['/friends', 'social', 'friends'], ['/messages', 'social', 'messages'], ['/messages/:name', 'social', 'messages'],
   ['/clubs', 'clubs'], ['/clubs/:id', 'clubs', 'club'], ['/tournaments', 'tournaments'], ['/tournaments/new', 'tournaments', 'create'], ['/tournaments/:id', 'tournaments', 'detail'],
   ['/settings', 'settings'], ['/login', 'auth', 'login'], ['/register', 'auth', 'register'], ['/forgot', 'auth', 'forgot'], ['/reset/:token', 'auth', 'reset'], ['/admin', 'admin'],

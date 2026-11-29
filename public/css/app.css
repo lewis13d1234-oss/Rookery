@@ -229,3 +229,9 @@ h1, h2, h3, .lead { overflow-wrap: break-word; hyphens: auto; } .hero-actions { 
 /* ---- Shortcuts dialog ---- */
 .shortcuts h4 { margin: 0 0 .4rem; } .shortcuts dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; align-items: center; } .shortcuts dd { margin: 0; color: var(--muted, #98a0b3); }
 kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line, #2c3140); border-bottom-width: 3px; background: var(--card2, #232733); white-space: nowrap; }
+
+/* ---- Position editor ---- */
+.ed-layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 16px; align-items: start; } @media (max-width: 860px) { .ed-layout { grid-template-columns: minmax(0, 1fr); } }
+.ed-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.ed-sq { padding: 0; border: 0; cursor: pointer; display: grid; place-items: center; background: var(--sq-light, #eadcc0); } .ed-sq.dark { background: var(--sq-dark, #b07d52); } .ed-sq svg { width: 92%; height: 92%; pointer-events: none; } .ed-sq.picked { outline: 3px solid var(--accent, #e0a33e); outline-offset: -3px; } .ed-sq:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.ed-pal { display: flex; flex-wrap: wrap; gap: 6px; } .ed-tool { width: 46px; height: 46px; padding: 3px; border-radius: 10px; border: 1px solid var(--line, #2c3140); background: var(--card2, #232733); color: inherit; cursor: pointer; font: inherit; } .ed-tool svg { width: 100%; height: 100%; } .ed-tool.on { border-color: var(--accent, #e0a33e); box-shadow: 0 0 0 2px var(--accent, #e0a33e) inset; } .ed-pal .ed-tool:not(:has(svg)) { width: auto; padding: 0 12px; }
