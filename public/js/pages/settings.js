@@ -1,5 +1,5 @@
 import { askNotifyPermission } from '../move-alert.js';
-import { h, clear, toast, avatar, tabs, pickFile, confirmBox } from '../util.js';
+import { h, clear, toast, avatar, tabs, pickFile, confirmBox, photoToAvatar } from '../util.js';
 import { state, get, put, post, del, setPrefs, refreshMe, BOARDS, BACKGROUNDS, PROFILE_THEMES, DEFAULT_PREFS } from '../api.js';
 import { PIECE_SETS, pieceSvg } from '../pieces.js';
 import { play } from '../sound.js';
@@ -44,7 +44,7 @@ export default async function settings(root, ctx) {
         h('div', { class: 'row' }, ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].map((p) => h('button', { class: 'btn small', 'aria-label': 'Use ' + p + ' avatar', onclick: () => saveAvatar('preset:' + p) }, { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' }[p]))),
         h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: upload }, 'Upload image'), h('button', { class: 'btn small ghost', onclick: () => saveAvatar(null) }, 'Remove')))); };
       async function saveAvatar(v) { try { await put('/api/me', { avatar: v }); await refreshMe(); drawAv(); toast('Avatar updated', 'success'); } catch (e) { toast(e.message, 'error'); } }
-      async function upload() { const f = await pickFile('image/png,image/jpeg,image/webp'); if (!f) return; if (f.size > 100_000) return toast('Choose an image under 100 KB', 'error'); const data = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); saveAvatar(data); }
+      async function upload() { const f = await pickFile('image/*'); if (!f) return; try { toast('Preparing photo…'); saveAvatar(await photoToAvatar(f)); } catch (e) { toast(e.message || 'Could not use that photo', 'error'); } }
       drawAv();
       return [h('section', { class: 'card' }, h('h2', null, 'Profile'), h('div', { class: 'field' }, h('span', null, 'Avatar'), av), h('label', { class: 'field' }, h('span', null, 'Bio'), bio), h('label', { class: 'field' }, h('span', null, 'Country code (2 letters)'), country),
         h('button', { class: 'btn primary', onclick: async () => { try { await put('/api/me', { bio: bio.value, country: country.value.trim() || '' }); await refreshMe(); toast('Profile saved', 'success'); } catch (e) { toast(e.message, 'error'); } } }, 'Save profile'))];

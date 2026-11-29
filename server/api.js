@@ -110,7 +110,7 @@ route('POST', '/api/auth/reset', { auth: false, rl: ['reset', 10, 3600_000] }, (
 
 // ---------------------------------------------------------------- me
 route('GET', '/api/me', { auth: false }, ({ user }) => ({ user: user ? fullUser(user) : null }));
-route('PUT', '/api/me', { auth: 'user', maxBody: 400_000 }, ({ user, body }) => {
+route('PUT', '/api/me', { auth: 'user', maxBody: 900_000 }, ({ user, body }) => {
   const bio = body.bio != null ? S.cleanChat(vText(body.bio, { max: 300, field: 'Bio' })) : user.bio;
   const country = body.country != null ? vText(String(body.country), { max: 2, field: 'Country' }).toUpperCase() : user.country;
   let avatar = user.avatar;
@@ -121,7 +121,7 @@ route('PUT', '/api/me', { auth: 'user', maxBody: 400_000 }, ({ user, body }) => 
       const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(body.avatar);
       if (!m) throw bad('Avatar must be a PNG, JPEG or WebP image');
       const buf = Buffer.from(m[2], 'base64');
-      if (buf.length > 150_000) throw bad('Avatar must be under 150 KB');
+      if (buf.length > 500_000) throw bad('Avatar must be under 500 KB');
       const magic = { png: [0x89, 0x50, 0x4e, 0x47], jpeg: [0xff, 0xd8, 0xff], webp: [0x52, 0x49, 0x46, 0x46] }[m[1]];
       if (!magic.every((b, i) => buf[i] === b)) throw bad('Image data does not match its type');
       avatar = body.avatar;

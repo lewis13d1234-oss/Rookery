@@ -68,6 +68,25 @@ export function promptBox(title, label, { value = '', type = 'text', okLabel = '
 export const spinner = () => h('div', { class: 'spinner', role: 'progressbar', 'aria-label': 'Loading' });
 export function errorBox(msg) { return h('div', { class: 'card error-box' }, h('strong', null, 'Something went wrong'), h('p', null, msg)); }
 export function download(name, text, type = 'text/plain') { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); document.body.append(a); a.click(); a.remove(); }
+// Turn any photo (including big iPhone shots / HEIC) into a small square JPEG data URL.
+export async function photoToAvatar(f, px = 384, maxBytes = 120_000) {
+  if (!f) throw new Error('No image chosen.');
+  if (f.size > 80 * 1024 * 1024) throw new Error('That file is too large to read (80 MB maximum).');
+  let src, done = () => {};
+  try { src = await createImageBitmap(f, { imageOrientation: 'from-image' }); done = () => src.close?.(); } catch (e) { src = null; }
+  if (!src) {
+    const url = URL.createObjectURL(f); done = () => URL.revokeObjectURL(url);
+    src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That image could not be read. Try a JPEG or PNG.')); i.src = url; });
+  }
+  try {
+    const w = src.naturalWidth || src.width, hh = src.naturalHeight || src.height, side = Math.min(w, hh); if (!side) throw new Error('That image could not be read.');
+    const out = Math.min(px, side), c = document.createElement('canvas'); c.width = c.height = out; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, out, out); g.imageSmoothingQuality = 'high'; g.drawImage(src, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, out, out);
+    let q = 0.88, data = c.toDataURL('image/jpeg', q);
+    while (data.length * 0.75 > maxBytes && q > 0.4) { q -= 0.08; data = c.toDataURL('image/jpeg', q); }
+    return data;
+  } finally { done(); }
+}
 export function pickFile(accept) { return new Promise((res) => { const i = h('input', { type: 'file', accept, onchange: () => res(i.files[0] || null) }); i.click(); }); }
 export const avatar = (u, size = 32) => {
   const name = u?.username || '?'; const src = u?.avatar;

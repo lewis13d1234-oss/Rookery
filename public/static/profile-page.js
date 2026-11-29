@@ -1,4 +1,4 @@
-import { h, clear, toast, confirmBox, promptBox, avatar, download, pickFile, medal } from '../util.js';
+import { h, clear, toast, confirmBox, promptBox, avatar, download, pickFile, medal, photoToAvatar } from '../util.js';
 import { profiles, activeProfile, updateProfile, addProfile, switchProfile, deleteProfile, peek, asUser, AVATARS, exportAll, importAll } from '../profiles.js';
 import { ACH, earned } from './mygames.js';
 import { LEVELS } from '/shared/engine.js';
@@ -6,18 +6,7 @@ import { LEVELS } from '/shared/engine.js';
 const GLYPH = { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟︎' };
 const flag = (cc) => (/^[A-Za-z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0))) : '');
 // Read an image file, centre-crop to a square and shrink to 160px so it stays small in localStorage.
-async function photoFromFile(f) {
-  if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) throw new Error('Choose a PNG, JPEG, WebP or GIF image.');
-  if (f.size > 12 * 1024 * 1024) throw new Error('That image is too large (12 MB maximum).');
-  const url = URL.createObjectURL(f);
-  try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That image could not be read.')); i.src = url; });
-    const side = Math.min(img.naturalWidth, img.naturalHeight); if (!side) throw new Error('That image could not be read.');
-    const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 160, 160);
-    g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 160, 160);
-    return c.toDataURL('image/jpeg', 0.85);
-  } finally { URL.revokeObjectURL(url); }
-}
+const photoFromFile = (f) => photoToAvatar(f, 384, 120_000);
 function ratingChart() {
   let d = {}; try { d = JSON.parse(localStorage.getItem('rk_pz2') || '{}'); } catch {}
   const pts = (d.hist || []).map((x) => x.rating); if (pts.length < 2) return h('p', { class: 'muted' }, 'Solve a few rated puzzles to see your rating curve.');
@@ -34,7 +23,7 @@ export default async function profilePage(root, ctx) {
     const name = h('input', { value: p.name, maxLength: 20, 'aria-label': 'Display name' }), bio = h('textarea', { rows: 3, maxLength: 160, placeholder: 'Tell people about your chess…' }), country = h('input', { value: p.country || '', maxLength: 2, placeholder: 'GB', 'aria-label': 'Country code', style: { width: '5em', textTransform: 'uppercase' } });
     bio.value = p.bio || '';
     const avRow = h('div', { class: 'row' }, AVATARS.map((a) => h('button', { class: 'btn' + (p.avatar === a ? ' primary' : ''), 'aria-label': 'Avatar ' + a, 'aria-pressed': p.avatar === a, style: { fontSize: '1.4rem', lineHeight: 1, padding: '6px 12px' }, onclick: () => { updateProfile(p.id, { avatar: a, photo: '' }); document.dispatchEvent(new Event('rk-profile')); draw(); } }, GLYPH[a])));
-    const photoRow = h('div', { class: 'row' }, h('button', { class: 'btn', onclick: async () => { const f = await pickFile('image/png,image/jpeg,image/webp,image/gif'); if (!f) return; try { updateProfile(p.id, { photo: await photoFromFile(f) }); toast('Photo updated', 'success'); document.dispatchEvent(new Event('rk-profile')); draw(); } catch (e) { toast(e.message, 'error'); } } }, '⬆ Upload photo'), p.photo ? h('button', { class: 'btn ghost', onclick: () => { updateProfile(p.id, { photo: '' }); document.dispatchEvent(new Event('rk-profile')); draw(); } }, 'Remove photo') : null, h('span', { class: 'muted small' }, 'Stays on this device. It is cropped to a square and shrunk.'));
+    const photoRow = h('div', { class: 'row' }, h('button', { class: 'btn', onclick: async () => { const f = await pickFile('image/*'); if (!f) return; try { updateProfile(p.id, { photo: await photoFromFile(f) }); toast('Photo updated', 'success'); document.dispatchEvent(new Event('rk-profile')); draw(); } catch (e) { toast(e.message, 'error'); } } }, '⬆ Upload photo'), p.photo ? h('button', { class: 'btn ghost', onclick: () => { updateProfile(p.id, { photo: '' }); document.dispatchEvent(new Event('rk-profile')); draw(); } }, 'Remove photo') : null, h('span', { class: 'muted small' }, 'Stays on this device. It is cropped to a square and shrunk.'));
     box.append(
       h('section', { class: 'card profile-head' }, avatar(asUser(p), 84), h('div', { class: 'grow' },
         h('h1', { class: 'profile-name' }, p.name, ' ', h('span', { title: p.country }, flag(p.country))), h('p', { class: p.bio ? '' : 'muted' }, p.bio || 'No bio yet.'),
