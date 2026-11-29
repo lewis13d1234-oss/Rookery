@@ -27,6 +27,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await clickMove(W, 'a2', 'a5', wo); await W.waitForTimeout(300); ok(await W.locator('.piece[data-sq="a2"]').count() === 1, 'illegal move is refused (piece stays)');
   // chat
   await W.fill('.chat input', 'hello there'); await W.press('.chat input', 'Enter'); await K.waitForSelector('.chat-log >> text=hello there', { timeout: 4000 }); ok(true, 'in-game chat delivered');
+  await W.click('.quick-chat button:has-text("Good luck!")'); await K.waitForSelector('.chat-log >> text=Good luck!', { timeout: 5000 }); ok(true, 'quick chat message reaches the opponent');
   await W.screenshot({ path: SH + '/game-desktop.png' });
   // resign + rematch
   W.once('dialog', () => {}); await K.click('button:has-text("Resign")'); await K.click('.modal .btn.primary'); await W.waitForSelector('.result-banner', { timeout: 5000 }); ok((await W.locator('.result-banner').textContent()).includes('won'), 'resignation ends game; winner sees banner');
