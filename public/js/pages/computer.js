@@ -4,7 +4,7 @@ import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
 import { toPgn } from '/shared/pgn.js';
 import { soundForMove, play } from '../sound.js';
-import { persona } from '../personas.js';
+import { persona, quip } from '../personas.js';
 import { engineMove, analyse, cancelEngine, LEVELS } from '../engine-client.js';
 import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from '../game-ui.js';
 
@@ -101,13 +101,13 @@ function playGame(root, ctx, o) {
   }
   function endGame(result, reason) {
     if (over) return; over = { result, reason }; token++; cancelEngine(); thinking = false; clearInterval(timer); status.textContent = '';
-    const r = resultText(result, reason, o.human); banner.append(h('div', { class: 'result-banner' }, h('h3', null, r.title), h('div', { class: 'muted' }, `${result} · ${r.sub}`))); play(result === '1/2-1/2' ? 'end' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'win' : 'end'));
+    const r = resultText(result, reason, o.human); banner.append(h('div', { class: 'result-banner' }, h('h3', null, r.title), h('div', { class: 'muted' }, `${result} · ${r.sub}`), h('div', { class: 'quip' }, `${persona(o.level).icon} ${persona(o.level).name}: “${quip(o.level, result === '1/2-1/2' ? 'draw' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'lose' : 'win'))}”`))); play(result === '1/2-1/2' ? 'end' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'win' : 'end'));
     refresh(false);
     if (state.user && chess.ply > 0 && !saved) { saved = true; post('/api/games/computer', { moves: chess.history(), level: o.level, color: o.human, result, reason, initial: o.initial, inc: o.inc }).then(() => status.textContent = 'Game saved to your profile.').catch(() => {}); }
   }
   timer = setInterval(paintClocks, 100);
   const keyH = (e) => { if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (e.key === 'ArrowLeft') goto((viewPly ?? chess.ply) - 1); else if (e.key === 'ArrowRight') goto((viewPly ?? chess.ply) + 1); };
   window.addEventListener('keydown', keyH);
-  refresh(false); maybeCpu();
+  status.textContent = `${persona(o.level).icon} ${persona(o.level).name}: “${quip(o.level, 'start')}”`; refresh(false); maybeCpu();
   return () => { dead = true; token++; cancelEngine(); clearInterval(timer); window.removeEventListener('keydown', keyH); board.destroy(); };
 }
