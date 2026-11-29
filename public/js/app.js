@@ -97,7 +97,7 @@ async function boot() {
   headerEl = buildHeader();
   const drawer = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, NAV.map(([p, l]) => h('a', { href: '#' + p, onclick: closeMenus, dataset: { nav: p } }, l)), h('a', { href: '#/watch', onclick: closeMenus }, 'Watch live games'), h('a', { href: '#/friends', onclick: closeMenus }, 'Friends'), h('a', { href: '#/settings', onclick: closeMenus }, 'Settings'));
   app.append(headerEl, drawer, h('div', { class: 'scrim', onclick: closeMenus }), view,
-    h('footer', { class: 'footer' }, h('div', null, h('strong', null, 'Rookery'), ' — chess for everyone. ', h('span', { class: 'free-badge' }, '100% free · no ads · no premium'), ' Open source.'), h('div', { class: 'muted' }, h('a', { href: '#/play' }, 'Play'), ' · ', h('a', { href: '#/learn' }, 'Learn'), ' · ', h('a', { href: '#/analysis' }, 'Analysis'), ' · ', h('a', { href: '#/settings' }, 'Settings'))),
+    h('footer', { class: 'footer' }, h('div', null, h('strong', null, 'Rookery'), ' — chess for everyone. ', h('span', { class: 'free-badge' }, '100% free · no ads · no premium'), ' Open source.'), h('div', { class: 'muted' }, h('a', { href: '#/play' }, 'Play'), ' · ', h('a', { href: '#/learn' }, 'Learn'), ' · ', h('a', { href: '#/analysis' }, 'Analysis'), ' · ', h('a', { href: '#/settings' }, 'Settings'), ' · ', h('a', { href: 'mailto:RookeySupport@gmail.com', class: 'support-link' }, 'Support: RookeySupport@gmail.com'))),
     buildTabbar());
   try { await refreshMe(); } catch (e) { console.warn(e); }
   initGlobalHandlers(navigate);
