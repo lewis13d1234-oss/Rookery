@@ -253,3 +253,9 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .quick-chat .btn { padding: 2px 8px; }
 .result-banner .quip { margin-top: .4rem; font-style: italic; }
 .about-sec { margin: 1rem 0; } .about-sec p { margin: .4rem 0 0; }
+
+/* Avatar background colours */
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .5rem 0; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border, #8886); cursor: pointer; padding: 0; }
+.swatch.on { outline: 2px solid var(--accent, #fff); outline-offset: 2px; }
+.swatch-custom { width: 30px; height: 30px; padding: 0; border: none; background: none; cursor: pointer; }

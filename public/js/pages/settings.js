@@ -1,5 +1,5 @@
 import { askNotifyPermission } from '../move-alert.js';
-import { h, clear, toast, avatar, tabs, pickFile, confirmBox, photoToAvatar } from '../util.js';
+import { h, clear, toast, avatar, tabs, pickFile, confirmBox, photoToAvatar, parseAvatar, avatarValue, avatarColorPicker } from '../util.js';
 import { state, get, put, post, del, setPrefs, refreshMe, BOARDS, BACKGROUNDS, PROFILE_THEMES, DEFAULT_PREFS } from '../api.js';
 import { PIECE_SETS, pieceSvg } from '../pieces.js';
 import { play } from '../sound.js';
@@ -41,7 +41,8 @@ export default async function settings(root, ctx) {
       const bio = h('textarea', { rows: 4, maxLength: 300, value: state.user.bio || '' }); const country = h('input', { maxLength: 2, value: state.user.country || '', placeholder: 'GB', style: { width: '5em', textTransform: 'uppercase' } });
       const av = h('div', { class: 'row' });
       const drawAv = () => { clear(av); av.append(avatar(state.user, 72), h('div', { class: 'col' },
-        h('div', { class: 'row' }, ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].map((p) => h('button', { class: 'btn small', 'aria-label': 'Use ' + p + ' avatar', onclick: () => saveAvatar('preset:' + p) }, { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' }[p]))),
+        h('div', { class: 'row' }, ['letter', 'king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].map((p) => h('button', { class: 'btn small', 'aria-label': 'Use ' + p + ' avatar', onclick: () => saveAvatar(avatarValue(p, parseAvatar(state.user.avatar)?.color)) }, { letter: 'Aa', king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' }[p]))),
+        (!state.user.avatar || parseAvatar(state.user.avatar)) ? avatarColorPicker(parseAvatar(state.user.avatar)?.color, (c) => saveAvatar(avatarValue(parseAvatar(state.user.avatar)?.kind || 'letter', c))) : null,
         h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: upload }, 'Upload image'), h('button', { class: 'btn small ghost', onclick: () => saveAvatar(null) }, 'Remove')))); };
       async function saveAvatar(v) { try { await put('/api/me', { avatar: v }); await refreshMe(); drawAv(); toast('Avatar updated', 'success'); } catch (e) { toast(e.message, 'error'); } }
       async function upload() { const f = await pickFile('image/*'); if (!f) return; try { toast('Preparing photo…'); saveAvatar(await photoToAvatar(f)); } catch (e) { toast(e.message || 'Could not use that photo', 'error'); } }

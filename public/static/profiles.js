@@ -12,10 +12,10 @@ export function initProfiles() {
   Storage.prototype.getItem = function (k) { return rawGet.call(this, this === localStorage ? keyFor(k) : k); };
   Storage.prototype.setItem = function (k, v) { return rawSet.call(this, this === localStorage ? keyFor(k) : k, v); };
   Storage.prototype.removeItem = function (k) { return rawDel.call(this, this === localStorage ? keyFor(k) : k); };
-  window.__rkName = () => activeProfile().name; window.__rkUser = () => { const p = activeProfile(); return { username: p.name, avatar: p.photo || 'preset:' + p.avatar }; };
+  window.__rkName = () => activeProfile().name; window.__rkUser = () => { const p = activeProfile(); return { username: p.name, avatar: p.photo || 'preset:' + p.avatar + (p.color ? ':' + p.color : '') }; };
 }
 export const profiles = () => list.slice(); export const activeProfile = () => list.find((p) => p.id === active) || list[0]; export const AVATARS = AV;
-export const asUser = (p) => ({ username: p.name, avatar: p.photo || 'preset:' + p.avatar });
+export const asUser = (p) => ({ username: p.name, avatar: p.photo || 'preset:' + p.avatar + (p.color ? ':' + p.color : '') });
 export function updateProfile(id, patch) { const p = list.find((x) => x.id === id); if (!p) return; Object.assign(p, patch); write(); }
 export function addProfile(name) { const id = 'p' + Date.now().toString(36); list.push({ id, name: name || 'Player ' + (list.length + 1), avatar: AV[list.length % AV.length], bio: '', country: '', created: Date.now() }); write(); return id; }
 export function switchProfile(id) { if (list.some((p) => p.id === id)) { active = id; write(); } }

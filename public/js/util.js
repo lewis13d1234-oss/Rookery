@@ -88,13 +88,27 @@ export async function photoToAvatar(f, px = 384, maxBytes = 120_000) {
   } finally { done(); }
 }
 export function pickFile(accept) { return new Promise((res) => { const i = h('input', { type: 'file', accept, onchange: () => res(i.files[0] || null) }); i.click(); }); }
+const GLYPHS = { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' };
+// Avatar values: a data URL / image URL (photo), or "preset:<kind>[:#rrggbb]" where kind is a piece name or "letter".
+export function parseAvatar(src) { const m = /^preset:([a-z0-9-]{1,20})(?::(#[0-9a-fA-F]{6}))?$/.exec(src || ''); return m ? { kind: m[1], color: m[2] || null } : null; }
+export const avatarValue = (kind, color) => 'preset:' + kind + (color ? ':' + color.toLowerCase() : '');
+const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.62 ? '#14161c' : '#ffffff'; };
+export const AVATAR_COLORS = ['#2f8f9d', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#64748b', '#1f2937', '#f5f5f4'];
 export const avatar = (u, size = 32) => {
   const name = u?.username || '?'; const src = u?.avatar;
-  if (src && !src.startsWith('preset:')) return h('img', { class: 'avatar', src, alt: '', width: size, height: size, style: { width: size + 'px', height: size + 'px' } });
+  const pre = parseAvatar(src);
+  if (src && !pre) return h('img', { class: 'avatar', src, alt: '', width: size, height: size, style: { width: size + 'px', height: size + 'px' } });
   const hue = [...name].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360;
-  const icon = src?.startsWith('preset:') ? { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' }[src.slice(7)] : null;
-  return h('span', { class: 'avatar init', style: { width: size + 'px', height: size + 'px', fontSize: size * 0.5 + 'px', background: `hsl(${hue} 45% 38%)` }, 'aria-hidden': 'true' }, icon || name[0].toUpperCase());
+  const icon = pre ? GLYPHS[pre.kind] || null : null;
+  const bg = pre?.color || `hsl(${hue} 45% 38%)`;
+  return h('span', { class: 'avatar init', style: { width: size + 'px', height: size + 'px', fontSize: size * 0.5 + 'px', background: bg, color: pre?.color ? inkOn(pre.color) : '' }, 'aria-hidden': 'true' }, icon || name[0].toUpperCase());
 };
+/** Colour picker for premade avatars: swatches, a custom colour and a reset. onPick(colorOrNull). */
+export function avatarColorPicker(current, onPick) {
+  const sw = (c) => h('button', { class: 'swatch' + (current?.toLowerCase() === c ? ' on' : ''), type: 'button', style: { background: c }, 'aria-label': 'Background colour ' + c, 'aria-pressed': current?.toLowerCase() === c, onclick: () => onPick(c) });
+  const custom = h('input', { type: 'color', class: 'swatch-custom', value: current || '#2f8f9d', 'aria-label': 'Custom background colour', onchange: () => onPick(custom.value) });
+  return h('div', { class: 'swatches', role: 'group', 'aria-label': 'Avatar background colour' }, h('span', { class: 'muted small' }, 'Background'), ...AVATAR_COLORS.map(sw), custom, h('button', { class: 'btn ghost small', type: 'button', onclick: () => onPick(null) }, 'Reset'));
+}
 export function userLink(name, extra) { return h('a', { class: 'ulink', href: '#/u/' + encodeURIComponent(name) }, name, extra); }
 export function tabs(items, active, onSelect) {
   const el = h('div', { class: 'tabs', role: 'tablist' }, items.map(([id, label]) => h('button', { class: 'tab' + (id === active ? ' active' : ''), role: 'tab', 'aria-selected': id === active, onclick: () => { $$('.tab', el).forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); }); const b = el.querySelector(`[data-id="${id}"]`); b.classList.add('active'); b.setAttribute('aria-selected', 'true'); onSelect(id); }, dataset: { id } }, label)));

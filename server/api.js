@@ -116,7 +116,7 @@ route('PUT', '/api/me', { auth: 'user', maxBody: 900_000 }, ({ user, body }) => 
   let avatar = user.avatar;
   if (body.avatar === null) avatar = null;
   else if (typeof body.avatar === 'string') {
-    if (/^preset:[a-z0-9-]{1,20}$/.test(body.avatar)) avatar = body.avatar;
+    if (/^preset:[a-z0-9-]{1,20}(:#[0-9a-fA-F]{6})?$/.test(body.avatar)) avatar = body.avatar;
     else {
       const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(body.avatar);
       if (!m) throw bad('Avatar must be a PNG, JPEG or WebP image');
