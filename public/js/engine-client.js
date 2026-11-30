@@ -2,9 +2,21 @@
 import { LEVELS } from '/shared/engine.js';
 export { LEVELS };
 let worker = null, seq = 0; const pending = new Map();
+const makeWorker = () => new Worker('/js/engine-worker.js', { type: 'module' });
+// A second worker for the coach so its analysis never delays the computer's replies.
+let coachWorker = null, coachSeq = 0; const coachPending = new Map();
+function ensureCoach() {
+  if (coachWorker) return coachWorker;
+  coachWorker = makeWorker();
+  coachWorker.onmessage = (e) => { const p = coachPending.get(e.data.id); if (!p) return; coachPending.delete(e.data.id); e.data.ok ? p.res(e.data.result) : p.rej(new Error(e.data.error)); };
+  coachWorker.onerror = () => { for (const p of coachPending.values()) p.rej(new Error('Coach engine failed')); coachPending.clear(); coachWorker = null; };
+  return coachWorker;
+}
+export const coachScores = (fen, depth = 4) => new Promise((res, rej) => { const id = ++coachSeq; coachPending.set(id, { res, rej }); ensureCoach().postMessage({ id, op: 'root', fen, depth }); });
+export function cancelCoach() { if (coachWorker) { coachWorker.terminate(); coachWorker = null; for (const p of coachPending.values()) p.rej(new Error('cancelled')); coachPending.clear(); } }
 function ensure() {
   if (worker) return worker;
-  worker = new Worker('/js/engine-worker.js', { type: 'module' });
+  worker = makeWorker();
   worker.onmessage = (e) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); e.data.ok ? p.res(e.data.result) : p.rej(new Error(e.data.error)); };
   worker.onerror = (e) => { for (const p of pending.values()) p.rej(new Error('Engine failed: ' + (e.message || 'worker error'))); pending.clear(); worker = null; };
   return worker;

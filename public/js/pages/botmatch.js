@@ -1,5 +1,5 @@
 // Bot match: pick two computer strengths and watch them play each other. Works in both editions.
-import { h, clear } from '../util.js';
+import { h, clear, drawToggle } from '../util.js';
 import { state } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
@@ -31,7 +31,7 @@ export default async function botmatch(root, ctx) {
     clear(controls);
     if (over) controls.append(h('button', { class: 'btn primary', onclick: reset }, '↻ New match'), h('button', { class: 'btn', onclick: analyse }, '🔍 Analyse game'));
     else controls.append(h('button', { class: 'btn primary', onclick: () => (running ? pause() : go()) }, running ? '⏸ Pause' : chess.ply ? '▶ Resume' : '▶ Start'), chess.ply ? h('button', { class: 'btn', onclick: reset }, '↻ Restart') : '');
-    controls.append(h('button', { class: 'btn ghost small', onclick: () => board.flip() }, '⇅ Flip'));
+    controls.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => board.flip() }, '⇅ Flip'));
   }
   function analyse() { try { sessionStorage.setItem('rk_analyse_pgn', toPgn({ headers: { White: `Computer (${lv(white).name})`, Black: `Computer (${lv(black).name})` }, moves: chess.history(), result: over?.result || '*' })); } catch (e) { /* ignore */ } ctx.navigate('/analysis'); }
   function pause() { running = false; token++; cancelEngine(); status.textContent = 'Paused.'; drawControls(); }

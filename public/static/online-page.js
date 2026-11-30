@@ -1,6 +1,6 @@
 // Play a friend over the internet with no server: a direct WebRTC connection between two browsers.
 // The two players swap short invite/reply codes (paste them into any chat) to set the connection up.
-import { h, clear, toast, confirmBox, download } from '../util.js';
+import { h, clear, toast, confirmBox, download, drawToggle } from '../util.js';
 import { state } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
@@ -154,7 +154,7 @@ export default async function online(root, ctx) {
           h('button', { class: 'btn danger', onclick: async () => { if (await confirmBox('Resign?', 'Your opponent wins this game.', 'Resign')) end(mine === 'w' ? '0-1' : '1-0', 'resignation', true); } }, '⚑ Resign'));
         if (goneAt && Date.now() - goneAt > 20000) actions.append(h('button', { class: 'btn primary', onclick: () => end(mine === 'w' ? '1-0' : '0-1', 'abandonment', false) }, 'Claim win (opponent left)'));
       } else actions.append(h('button', { class: 'btn primary', onclick: () => sendNow({ t: 'rematch', a: 'offer' }) || toast('Rematch offered', 'info') }, '↻ Rematch'), h('button', { class: 'btn', onclick: () => { try { sessionStorage.setItem('rk_analyse_pgn', pgn()); } catch {} location.hash = '/analysis'; } }, '🔍 Analyse'), h('button', { class: 'btn', onclick: () => download('rookery-online.pgn', pgn()) }, '⬇ PGN'), h('button', { class: 'btn ghost', onclick: () => lobby() }, 'Leave'));
-      actions.append(h('button', { class: 'btn ghost small', onclick: () => { board.flip(); strips(); paint(); } }, '⇅ Flip'));
+      actions.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => { board.flip(); strips(); paint(); } }, '⇅ Flip'));
     }
     function apply(uci, left) {
       const mv = chess.move(uci); if (!mv) { toast('Your opponent sent an illegal move; the connection has been closed.', 'error'); ch.close(); return false; }

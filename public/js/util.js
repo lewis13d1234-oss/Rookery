@@ -109,6 +109,15 @@ export function avatarColorPicker(current, onPick) {
   const custom = h('input', { type: 'color', class: 'av-swatch-custom', value: current || '#2f8f9d', 'aria-label': 'Custom background colour', onchange: () => onPick(custom.value) });
   return h('div', { class: 'av-swatches', role: 'group', 'aria-label': 'Avatar background colour' }, h('span', { class: 'muted small' }, 'Background'), ...AVATAR_COLORS.map(sw), custom, h('button', { class: 'btn ghost small', type: 'button', onclick: () => onPick(null) }, 'Reset'));
 }
+/** Button that switches a board between moving pieces and drawing arrows/circles with taps. iOS only. */
+export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/** iPhone/iPad have no right-click, so only they get this button; everywhere else right-click (or Shift/Ctrl/Alt + right-click) draws. */
+export function drawToggle(getBoard) {
+  if (!isIOS()) return document.createDocumentFragment();
+  const sync = () => { const on = !!getBoard()?.drawMode; b.setAttribute('aria-pressed', on); b.classList.toggle('primary', on); b.textContent = on ? '✏ Drawing' : '✏ Draw'; };
+  const b = h('button', { class: 'btn ghost small', type: 'button', title: 'Draw arrows and circles. While on, drag between squares for an arrow or tap one square for a circle. Hold Shift, Ctrl or Alt for other colours. Turning it off clears your drawings.', onclick: () => { const bd = getBoard(); if (!bd) return; bd.setDrawMode(!bd.drawMode); sync(); } }, '✏ Draw');
+  sync(); return b;
+}
 export function userLink(name, extra) { return h('a', { class: 'ulink', href: '#/u/' + encodeURIComponent(name) }, name, extra); }
 export function tabs(items, active, onSelect) {
   const el = h('div', { class: 'tabs', role: 'tablist' }, items.map(([id, label]) => h('button', { class: 'tab' + (id === active ? ' active' : ''), role: 'tab', 'aria-selected': id === active, onclick: () => { $$('.tab', el).forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); }); const b = el.querySelector(`[data-id="${id}"]`); b.classList.add('active'); b.setAttribute('aria-selected', 'true'); onSelect(id); }, dataset: { id } }, label)));

@@ -7,7 +7,7 @@
 //  * Brilliant: a sacrifice of ≥ 3 points of material that the engine says loses ≤ 2 wp and the mover is not already winning (wp < 80 before).
 //  * Accuracy per move = 103.1668·e^(−0.04354·loss) − 3.1669 (clamped 0–100); a player's accuracy is the mean.
 // This is a lightweight engine, so treat the labels as guidance, not as a master-level verdict.
-import { h, clear, toast, pickFile, download, tabs, spinner } from '../util.js';
+import { h, clear, toast, pickFile, download, tabs, spinner, drawToggle } from '../util.js';
 import { state, get } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
@@ -117,7 +117,7 @@ export default async function analysis(root, ctx) {
     worst.sort((a, b) => b.r.loss - a.r.loss); const key = worst.slice(0, 3);
     if (key.length) { sumEl.append(h('h3', { style: { marginTop: '14px' } }, 'Key moments'), ...key.map((k) => { const g = new Chess(G.fens[k.i - 1]); const best = k.r.prevBest && g.move(k.r.prevBest)?.san; return h('div', { class: 'key-moment', onclick: () => go(k.i) }, h('strong', { style: { color: CLS[k.r.cls][2] } }, `${Math.ceil(k.i / 2)}${k.c === 'w' ? '.' : '...'} ${G.moves[k.i - 1]} ${CLS[k.r.cls][1]}`), h('span', { class: 'muted small' }, ` ${k.c === 'w' ? 'White' : 'Black'} ${CLS[k.r.cls][0].toLowerCase()}${best ? ` — ${best} was better` : ''}`)); })); }
     const tips = suggestions(counts, phases, mean(out.w), mean(out.b)); sumEl.append(h('h3', { style: { marginTop: '14px' } }, 'Suggested improvements'), h('ul', { class: 'tips' }, tips.map((t) => h('li', null, t.text, t.href ? [' ', h('a', { href: t.href }, t.label)] : null))));
-    sumEl.append(h('div', { class: 'row', style: { marginTop: '12px' } }, h('button', { class: 'btn small', onclick: exportPgn }, '⬇ Annotated PGN'), h('button', { class: 'btn small', onclick: () => board.flip() }, '⇅ Flip')));
+    sumEl.append(h('div', { class: 'row', style: { marginTop: '12px' } }, h('button', { class: 'btn small', onclick: exportPgn }, '⬇ Annotated PGN'), drawToggle(() => board), h('button', { class: 'btn small', onclick: () => board.flip() }, '⇅ Flip')));
   }
   const acc = (name, v) => h('div', { class: 'stat' }, h('b', null, v ? v.toFixed(1) + '%' : '—'), h('span', null, name + ' accuracy'));
   function suggestions(counts, phases, aw, ab) {

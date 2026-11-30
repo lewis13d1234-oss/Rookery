@@ -1,5 +1,5 @@
 // Analysis board: move pieces for both sides from any position, load a FEN or PGN, and ask the engine what it thinks.
-import { h, clear, toast, download } from '../util.js';
+import { h, clear, toast, download, drawToggle } from '../util.js';
 import { state } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
@@ -18,7 +18,7 @@ export default async function boardPage(root, ctx) {
   root.append(h('div', { class: 'game-layout' },
     h('div', { class: 'board-col' }, h('div', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'stretch' } }, bar, h('div', { class: 'grow' }, host)), capEl),
     h('div', { class: 'side-panel' },
-      h('div', { class: 'card' }, h('h2', { style: { marginTop: 0 } }, 'Analysis board'), h('div', { class: 'controls' }, engBtn, h('button', { class: 'btn', onclick: () => { goto(ply - 1); } }, '◀'), h('button', { class: 'btn', onclick: () => goto(ply + 1) }, '▶'), h('button', { class: 'btn', onclick: () => board.flip() }, '⇅ Flip')), evalEl),
+      h('div', { class: 'card' }, h('h2', { style: { marginTop: 0 } }, 'Analysis board'), h('div', { class: 'controls' }, engBtn, h('button', { class: 'btn', onclick: () => { goto(ply - 1); } }, '◀'), h('button', { class: 'btn', onclick: () => goto(ply + 1) }, '▶'), drawToggle(() => board), h('button', { class: 'btn', onclick: () => board.flip() }, '⇅ Flip')), evalEl),
       h('div', { class: 'card' }, h('div', { class: 'panel-title' }, 'Moves'), movesEl),
       h('div', { class: 'card' }, h('div', { class: 'panel-title' }, 'Position'), h('div', { class: 'row' }, fenIn, h('button', { class: 'btn', onclick: loadFen }, 'Load'), h('a', { class: 'btn', href: '#/editor', title: 'Set up a position by placing pieces' }, '\u270e Edit')), h('div', { class: 'controls', style: { marginTop: '8px' } }, h('button', { class: 'btn small', onclick: () => { startFen = START_FEN; sans = []; ply = 0; refresh(); } }, 'Start position'), h('button', { class: 'btn small', onclick: async () => { try { await navigator.clipboard.writeText(posAt(ply).fen()); toast('FEN copied', 'success'); } catch { fenIn.select(); toast('Press Ctrl+C to copy', 'info'); } } }, 'Copy FEN'))),
       h('div', { class: 'card' }, h('div', { class: 'panel-title' }, 'PGN'), pgnIn, h('div', { class: 'controls', style: { marginTop: '8px' } }, h('button', { class: 'btn small', onclick: loadPgn }, 'Load PGN'), h('button', { class: 'btn small', onclick: () => download('rookery-analysis.pgn', pgnOut()) }, '⬇ Save PGN'), h('button', { class: 'btn small', onclick: () => { try { sessionStorage.setItem('rk_analyse_pgn', pgnOut()); } catch {} location.hash = '/analysis'; } }, '🔍 Full game report'))))));

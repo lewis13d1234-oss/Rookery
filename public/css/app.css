@@ -259,3 +259,18 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .av-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border, #8886); cursor: pointer; padding: 0; }
 .av-swatch.on { outline: 2px solid var(--accent, #fff); outline-offset: 2px; }
 .av-swatch-custom { width: 30px; height: 30px; padding: 0; border: none; background: none; cursor: pointer; }
+
+/* Drawing mode */
+.board.draw-mode, .board.draw-mode * { cursor: crosshair !important; }
+
+/* Coach */
+.coach-card { display: grid; gap: .5rem; }
+.coach-card.off .coach-bubble { display: none; }
+.coach-head { display: flex; align-items: center; gap: .6rem; }
+.coach-icon { font-size: 1.8rem; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; border-radius: 50%; background: var(--card, #8881); border: 1px solid var(--border, #8884); }
+.coach-bubble { padding: .55rem .7rem; border-radius: 12px; background: #8881; border: 1px solid var(--border, #8884); min-height: 1.4rem; font-size: .92rem; }
+.coach-bubble:empty { display: none; }
+.coach-bubble[data-kind="best"] { border-color: #22c55e88; }
+.coach-bubble[data-kind="mistake"], .coach-bubble[data-kind="inaccuracy"] { border-color: #f59e0b99; }
+.coach-bubble[data-kind="blunder"] { border-color: #ef444499; }
+.coach-tools { flex-wrap: wrap; gap: .4rem; }

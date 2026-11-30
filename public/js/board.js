@@ -87,10 +87,10 @@ export class Board {
   select(sq) { this.sel = sq; this.sel_targets = !this.o.interactive && this.o.canPremove ? this.pseudoTargets(sq) : this.o.legalTargets(sq); this.renderHl(); }
   sqAt(e) { const r = this.root.getBoundingClientRect(); const x = Math.floor(((e.clientX - r.left) / r.width) * 8), y = Math.floor(((e.clientY - r.top) / r.height) * 8); if (x < 0 || x > 7 || y < 0 || y > 7) return null; return xyToSq(x, y, this.o.orientation); }
   down(e) {
-    if (e.button === 2) { this.arrowStart = this.sqAt(e); return; }
+    if (e.button === 2 || (this.drawMode && e.button === 0)) { this.arrowStart = this.sqAt(e); this.arrowColor = e.shiftKey ? 'rgba(120,200,80,.85)' : e.ctrlKey || e.metaKey ? 'rgba(220,70,70,.85)' : e.altKey ? 'rgba(70,140,230,.85)' : 'rgba(240,160,40,.85)'; return; }
     if (e.button !== 0) return;
     if (this.promo) return;
-    this.arrows.length && !this.o.keepArrows && (this.arrows = [], this.renderArrows());
+    this.arrows.length && !this.o.keepArrows && !this.drawMode && (this.arrows = [], this.renderArrows());
     const sq = this.sqAt(e); if (!sq) return;
     if (this.sel && this.sel !== sq && this.sel_targets?.includes(sq)) { this.attempt(this.sel, sq); return; }
     if (this.canMove(sq)) { this.select(sq); const el = this.pieces.get(sq); if (el) { this.drag = { sq, el, id: e.pointerId, moved: false, sx: e.clientX, sy: e.clientY }; this.root.setPointerCapture?.(e.pointerId); } }
@@ -105,7 +105,7 @@ export class Board {
     d.el.style.transform = `translate(${e.clientX - r.left - s / 2}px, ${e.clientY - r.top - s / 2}px)`;
   }
   up(e) {
-    if (this.arrowStart) { const to = this.sqAt(e); if (to && to !== this.arrowStart) { const k = this.arrowStart + to; const i = this.arrows.findIndex((a) => a.from + a.to === k); if (i >= 0) this.arrows.splice(i, 1); else this.arrows.push({ from: this.arrowStart, to, color: 'rgba(240,160,40,.85)' }); this.renderArrows(); } this.arrowStart = null; return; }
+    if (this.arrowStart) { const to = this.sqAt(e) || this.arrowStart, from = this.arrowStart; this.arrowStart = null; const i = this.arrows.findIndex((a) => a.from === from && a.to === to && a.drawn); if (i >= 0) this.arrows.splice(i, 1); else this.arrows.push({ from, to, color: this.arrowColor || 'rgba(240,160,40,.85)', drawn: true }); this.renderArrows(); return; } // same square = circle
     const d = this.drag; if (!d) return; this.drag = null;
     d.el.classList.remove('dragging'); d.el.style.transition = '';
     if (!d.moved) { this.place(d.el, d.sq); return; } // simple click: keep selection
@@ -159,11 +159,15 @@ export class Board {
     }
   }
   // arrows: [{from,to,color}]
+  /** Drawing mode: plain clicks/taps draw arrows and circles instead of moving pieces (useful on touch screens). */
+  setDrawMode(on) { this.drawMode = !!on; this.root.classList.toggle('draw-mode', this.drawMode); if (this.drawMode) this.clearSel?.(); else if (this.arrows.some((a) => a.drawn)) { this.arrows = this.arrows.filter((a) => !a.drawn); this.renderArrows(); } }
+  clearDrawings() { this.arrows = this.arrows.filter((a) => !a.drawn); this.renderArrows(); }
   setArrows(list) { this.arrows = list || []; this.renderArrows(); }
   renderArrows() {
     this.svg.innerHTML = '';
     const ns = 'http://www.w3.org/2000/svg';
     for (const a of this.arrows) {
+      if (a.from === a.to) { const [cx, cy] = sqToXY(a.from, this.o.orientation); const c = document.createElementNS(ns, 'circle'); c.setAttribute('cx', cx + 0.5); c.setAttribute('cy', cy + 0.5); c.setAttribute('r', 0.43); c.setAttribute('fill', 'none'); c.setAttribute('stroke', a.color || 'rgba(120,200,80,.85)'); c.setAttribute('stroke-width', 0.08); this.svg.append(c); continue; }
       const [x1, y1] = sqToXY(a.from, this.o.orientation), [x2, y2] = sqToXY(a.to, this.o.orientation);
       const sx = x1 + 0.5, sy = y1 + 0.5; let ex = x2 + 0.5, ey = y2 + 0.5; const dx = ex - sx, dy = ey - sy, len = Math.hypot(dx, dy) || 1; const ux = dx / len, uy = dy / len;
       ex -= ux * 0.3; ey -= uy * 0.3;

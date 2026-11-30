@@ -1,5 +1,5 @@
 // Two players, one device. Full rules, optional board auto-flip, takebacks, PGN export and analysis hand-off.
-import { h, clear, toast, confirmBox, download, fmtClock } from '../util.js';
+import { h, clear, toast, confirmBox, download, fmtClock, drawToggle } from '../util.js';
 import { state } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
@@ -61,7 +61,7 @@ function game(root, o) {
       actions.append(h('button', { class: 'btn', onclick: async () => { if (await confirmBox('Draw by agreement?', 'Both players agree to a draw.', 'Agree draw')) end('1/2-1/2', 'agreement'); } }, '½ Agree draw'),
         h('button', { class: 'btn danger', onclick: async () => { const c = chess.turnColor(); if (await confirmBox(nm(c) + ' resigns?', nm(c) + ' will lose the game.', 'Resign')) end(c === 'w' ? '0-1' : '1-0', 'resignation'); } }, '⚑ Resign'));
     } else actions.append(h('button', { class: 'btn primary', onclick: o.again }, '↻ New game'), h('button', { class: 'btn', onclick: () => { try { sessionStorage.setItem('rk_analyse_pgn', pgn()); } catch {} location.hash = '/analysis'; } }, '🔍 Analyse game'), h('button', { class: 'btn', onclick: () => download('rookery-game.pgn', pgn()) }, '⬇ PGN'));
-    actions.append(h('button', { class: 'btn ghost small', onclick: () => { board.flip(); strips(); paint(); } }, '⇅ Flip'));
+    actions.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => { board.flip(); strips(); paint(); } }, '⇅ Flip'));
   }
   function onUser(from, to, promo) {
     if (over || viewPly != null) return false; const mv = chess.move({ from, to, promotion: promo }); if (!mv) return false;

@@ -448,6 +448,15 @@ const R = [
 ['Questions, problems or ideas? Email us:', '¿Preguntas, problemas o ideas? Escríbenos:', 'Questions, problèmes ou idées ? Écrivez-nous :', 'Fragen, Probleme oder Ideen? Schreib uns:', 'Perguntas, problemas ou ideias? Escreva-nos:', 'Domande, problemi o idee? Scrivici:'],
 ['Background', 'Fondo', 'Arrière-plan', 'Hintergrund', 'Fundo', 'Sfondo'],
 ['Reset', 'Restablecer', 'Réinitialiser', 'Zurücksetzen', 'Repor', 'Ripristina'],
+['Turn on', 'Activar', 'Activer', 'Einschalten', 'Ativar', 'Attiva'],
+['Turn off', 'Desactivar', 'Désactiver', 'Ausschalten', 'Desativar', 'Disattiva'],
+['Ask coach', 'Pedir al entrenador', 'Demander au coach', 'Trainer fragen', 'Pedir ao treinador', 'Chiedi al coach'],
+['Show better move', 'Mostrar mejor jugada', 'Montrer un meilleur coup', 'Besseren Zug zeigen', 'Mostrar melhor lance', 'Mostra mossa migliore'],
+['Your personal chess coach', 'Tu entrenador personal de ajedrez', 'Votre coach d\'échecs personnel', 'Dein persönlicher Schachtrainer', 'O seu treinador de xadrez pessoal', 'Il tuo allenatore di scacchi personale'],
+['Warm and encouraging', 'Cálido y alentador', 'Chaleureux et encourageant', 'Herzlich und ermutigend', 'Caloroso e encorajador', 'Caloroso e incoraggiante'],
+['Blunt and to the point', 'Directo y al grano', 'Franc et direct', 'Direkt und auf den Punkt', 'Direto ao assunto', 'Schietto e diretto'],
+['Calm and analytical', 'Tranquilo y analítico', 'Calme et analytique', 'Ruhig und analytisch', 'Calmo e analítico', 'Calmo e analitico'],
+['Take back', 'Deshacer jugada', 'Reprendre le coup', 'Zug zurücknehmen', 'Anular lance', 'Annulla mossa'],
 ];
 const strip = (x) => x.trim().replace(/^[^\p{L}\d]+/u, '');
 const T = {}; ORDER.forEach((l, i) => { T[l] = new Map(R.map((r) => [strip(r[0]), r[i + 1].trim()])); });

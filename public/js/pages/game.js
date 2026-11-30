@@ -1,4 +1,4 @@
-import { h, clear, toast, modal, avatar, roleBadge, userLink, fmtTc, download, confirmBox, promptBox } from '../util.js';
+import { h, clear, toast, modal, drawToggle, avatar, roleBadge, userLink, fmtTc, download, confirmBox, promptBox } from '../util.js';
 import { state, get, post, on, sendWs, serverNow } from '../api.js';
 import { Board } from '../board.js';
 import { Chess } from '/shared/chess.js';
@@ -83,7 +83,7 @@ export default async function game(root, ctx) {
     }
     if (m && G.status !== 'waiting') { const opp = m === 'w' ? G.black : G.white; if (opp.id) actions.append(h('button', { class: 'btn ghost small', onclick: () => reportDlg(opp.name) }, '⚠ Report')); }
     flip && null;
-    actions.append(h('button', { class: 'btn ghost small', onclick: () => board.flip(), title: 'Flip board' }, '⇅ Flip'));
+    actions.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => board.flip(), title: 'Flip board' }, '⇅ Flip'));
   }
   const flip = null;
   async function reportDlg(name) {
