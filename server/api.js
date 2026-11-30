@@ -287,13 +287,17 @@ route('GET', '/api/puzzles/next', { auth: false, rl: ['pznext', 200, 60_000] }, 
   if (run) run.seen.push(p.id);
   return { puzzle: pzPublic(p), attempt: newAttempt(user, p, run ? run.mode : mode, run?.id) };
 });
+// The daily puzzle counts once per UTC day, whether it was solved or not.
+function dailyDoneToday(userId) { return q.get("SELECT solved FROM puzzle_attempts WHERE user_id=? AND mode='daily' AND ts>=? ORDER BY ts LIMIT 1", userId, Date.parse(new Date().toISOString().slice(0, 10))); }
 route('GET', '/api/puzzles/daily', { auth: false }, ({ user }) => {
   const day = new Date().toISOString().slice(0, 10);
   const all = q.all("SELECT * FROM puzzles WHERE enabled=1 AND kind IN ('tactic','mate','endgame') ORDER BY id");
   const h = crypto.createHash('sha256').update('rookery-daily-' + day).digest().readUInt32BE(0);
   const p = all[h % all.length];
-  const solvedToday = user ? !!q.get("SELECT 1 FROM puzzle_attempts WHERE user_id=? AND puzzle_id=? AND mode='daily' AND solved=1 AND ts>?", user.id, p.id, Date.parse(day)) : false;
-  return { puzzle: pzPublic(p), attempt: newAttempt(user, p, 'daily'), day, solvedToday };
+  const start = Date.parse(day), nextAt = start + 86400000;
+  const prev = user ? dailyDoneToday(user.id) : null;
+  if (prev) return { puzzle: null, attempt: null, day, doneToday: true, solvedToday: !!prev.solved, nextAt };
+  return { puzzle: pzPublic(p), attempt: newAttempt(user, p, 'daily'), day, doneToday: false, solvedToday: false, nextAt };
 });
 route('POST', '/api/puzzles/attempt/:id/hint', { auth: false }, ({ params }) => {
   const a = attempts.get(params.id); if (!a || a.done) throw bad('Attempt not found');
@@ -329,6 +333,7 @@ function finishAttempt(a, solved, out, user) {
   const p = q.get('SELECT * FROM puzzles WHERE id=?', a.p.id);
   out.solved = solved; out.explanation = p.explanation; out.puzzleRating = Math.round(p.rating);
   if (!user) return;
+  if (a.mode === 'daily' && dailyDoneToday(user.id)) { out.alreadyDone = true; return; } // a repeat of today's daily changes nothing
   const counted = !a.hinted && ['rated', 'daily', 'rush', 'survival', 'streak'].includes(a.mode);
   let rc = null;
   if (counted && a.mode !== 'rush') rc = core.ratePuzzle(user.id, p, solved);

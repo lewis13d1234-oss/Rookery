@@ -37,7 +37,10 @@ function finish(a, solved, out) {
   out.solved = solved; out.explanation = a.p.explanation; out.puzzleRating = Math.round(a.p.rating);
   markSeen(a.p.id); const d = load();
   d.attempts++; if (solved) d.solved++; const k = (d.kinds[a.p.kind] = d.kinds[a.p.kind] || { n: 0, s: 0 }); k.n++; if (solved) k.s++;
-  if (!a.hinted && ['rated', 'daily', 'streak', 'survival'].includes(a.mode)) {
+  const today = new Date().toISOString().slice(0, 10), repeatDaily = a.mode === 'daily' && d.dailyDone === today;
+  if (a.mode === 'daily' && !repeatDaily) d.dailyDone = today;
+  if (repeatDaily) out.alreadyDone = true; else if (a.mode === 'daily' && solved) d.dailySolved = today;
+  if (!repeatDaily && !a.hinted && ['rated', 'daily', 'streak', 'survival'].includes(a.mode)) {
     const before = d.rating, exp = 1 / (1 + Math.pow(10, (a.p.rating - before) / 400)), K = d.hist.length < 20 ? 48 : 28;
     d.rating = Math.max(100, before + K * ((solved ? 1 : 0) - exp)); d.hist.push({ rating: Math.round(d.rating), ts: Date.now() }); if (d.hist.length > 100) d.hist.shift();
     out.ratingChange = { before: Math.round(before), after: Math.round(d.rating) };
@@ -72,7 +75,9 @@ export async function localApi(method, url, body = {}) {
   if (path === '/api/puzzles/daily') {
     const day = new Date().toISOString().slice(0, 10); const all = PUZZLES.filter((p) => ['tactic', 'mate', 'endgame'].includes(p.kind)).sort((a, b) => (a.id < b.id ? -1 : 1));
     let hsh = 2166136261; for (const ch of 'rookery-daily-' + day) { hsh ^= ch.charCodeAt(0); hsh = Math.imul(hsh, 16777619) >>> 0; }
-    const p = all[hsh % all.length]; return { puzzle: pub(p), attempt: newAttempt(p, 'daily'), day, solvedToday: false };
+    const p = all[hsh % all.length], nextAt = Date.parse(day) + 86400000, dd = load();
+    if (dd.dailyDone === day) return { puzzle: null, attempt: null, day, doneToday: true, solvedToday: dd.dailySolved === day, nextAt };
+    return { puzzle: pub(p), attempt: newAttempt(p, 'daily'), day, doneToday: false, solvedToday: false, nextAt };
   }
   if ((m = path.match(/^\/api\/puzzles\/attempt\/([^/]+)\/hint$/))) {
     const a = attempts.get(m[1]); if (!a || a.done) throw bad('Attempt not found'); a.hinted = true;

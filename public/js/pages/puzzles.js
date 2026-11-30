@@ -43,10 +43,11 @@ export async function mode(root, ctx) {
     if (dead) return; busy = true; over && !isRun && (over = false); solvedFlag = false; hinted = false; clear_(); clear(actions);
     try {
       const d = m === 'daily' ? await get('/api/puzzles/daily') : await get(`/api/puzzles/next?kind=${kind}&mode=${apiMode}${run ? '&run=' + run.run : ''}`);
+      if (d.doneToday) { over = true; clear(actions); msg.textContent = ''; const left = Math.max(0, d.nextAt - Date.now()), hh = Math.floor(left / 3600000), mm = Math.floor((left % 3600000) / 60000);
+        msg.append(h('div', { class: 'result-banner' }, h('h3', null, d.solvedToday ? 'Daily puzzle solved ✔' : 'Daily puzzle done'), h('div', { class: 'muted' }, `You have already played today's puzzle. A new one arrives in ${hh}h ${mm}m (00:00 UTC).`))); actions.append(h('a', { class: 'btn primary', href: '#/puzzles' }, 'Back to puzzles')); busy = false; return; }
       pz = d.puzzle; att = d.attempt; const o = pz.turn;
       if (!rb) rb = new RB(host, { fen: pz.fen, orientation: o, movable: o, onUserMove }); else { rb.load(pz.fen, o); rb.board.setInteractive(true, o); }
       rb.board.setInteractive(true, o); msg.textContent = ''; msg.append(h('div', { class: 'pz-turn' }, h('span', { class: 'sq-ico ' + o }), `${o === 'w' ? 'White' : 'Black'} to move — find the ${pz.mate ? 'checkmate in ' + pz.mate : 'best move'}.`));
-      if (d.solvedToday) info.append(h('div', { class: 'pill good' }, 'You already solved today\'s puzzle — you can replay it for fun.'));
       drawActions();
     } catch (e) { msg.textContent = e.message; if (run) endRun(); }
     busy = false;
