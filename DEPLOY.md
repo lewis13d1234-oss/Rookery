@@ -20,7 +20,11 @@ Optional: in the static site's hidden `#/admin` page, use the **Server (Render)*
 | `ROOKERY_ADMIN_USERNAME` | The only username that can become admin |
 | `ROOKERY_DB` | Database path. Use `/var/data/rookery.db` with a persistent disk |
 | `ROOKERY_BACKUP_REPO`, `ROOKERY_BACKUP_TOKEN`, `ROOKERY_BACKUP_KEY` | Free automatic backup to a private GitHub repo (see below) |
-| `ROOKERY_MAIL_WEBHOOK` | Optional URL that receives password-reset emails |
+| `ROOKERY_SMTP_USER` | Gmail address that sends mail, e.g. rookerysupport@gmail.com |
+| `ROOKERY_SMTP_PASS` | A Google app password for that address (set it only in Render, never in the repo) |
+| `ROOKERY_SMTP_HOST` / `ROOKERY_SMTP_PORT` | Optional, default smtp.gmail.com / 465 |
+| `ROOKERY_SMTP_FROM` / `ROOKERY_SMTP_NAME` | Optional sender address and display name |
+| `ROOKERY_MAIL_WEBHOOK` | Optional URL that receives password-reset emails when SMTP is not set |
 
 ## Keeping accounts for free (automatic backup to GitHub)
 Render's free disk is wiped on every deploy and restart, so Rookery can copy its database to a **private GitHub repository** and restore it on start-up. A copy is saved about a minute after any change and again when the server is told to stop. The last 3 copies are kept as a "release" file, so the repository does not grow.

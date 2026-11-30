@@ -18,6 +18,7 @@ npm run start            # http://localhost:3000
 | `PORT` / `HOST` | `3000` / `0.0.0.0` | Listen address |
 | `ROOKERY_DB` | `data/rookery.db` | SQLite file (migrations and seed data run on start) |
 | `ROOKERY_TRUST_PROXY` | off | Set to `1` behind a reverse proxy so client IPs, HTTPS and Secure cookies are detected correctly |
+| `ROOKERY_SMTP_USER`, `ROOKERY_SMTP_PASS` | none | Real email delivery over SMTP (Gmail app password). Optional `ROOKERY_SMTP_HOST`, `ROOKERY_SMTP_PORT`, `ROOKERY_SMTP_FROM`, `ROOKERY_SMTP_NAME` |
 | `ROOKERY_MAIL_WEBHOOK` | none | URL that receives password-reset emails as JSON. Without it, reset messages are written to `data/outbox/` |
 
 **Admin:** the first account registered becomes an administrator. For anyone else: `npm run make-admin -- <username>`.

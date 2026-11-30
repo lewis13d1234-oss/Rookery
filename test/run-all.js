@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 let bad = 0;
-for (const f of ['rules', 'perft', 'engine', 'server']) {
+for (const f of ['rules', 'perft', 'engine', 'mail', 'coachjudge', 'server']) {
   console.log(`\n=== ${f} ===`);
   const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', `test/${f}.test.js`], { stdio: 'inherit' });
   if (r.status) bad++;

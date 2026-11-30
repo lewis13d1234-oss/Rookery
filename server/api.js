@@ -7,6 +7,7 @@ import { HttpError, bad, vText, vInt } from './security.js';
 import * as core from './core.js';
 import * as hub from './hub.js';
 import * as backup from './backup.js';
+import { smtpConfigured, sendSmtp } from './mail.js';
 import * as G from './games.js';
 import * as T from './tournaments.js';
 import { Chess, START_FEN } from '../shared/chess.js';
@@ -28,12 +29,18 @@ const blockedEither = (a, b) => !!q.get('SELECT 1 FROM blocks WHERE (user_id=? A
 const active = (u) => { if (u.status !== 'active') throw new HttpError(403, u.status === 'banned' ? 'Your account is banned' : 'Your account is suspended' + (u.suspended_until ? ' until ' + new Date(u.suspended_until).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '')); };
 const audit = (actor, action, target, detail) => q.run('INSERT INTO audit_log (actor_id,action,target,detail,ts) VALUES (?,?,?,?,?)', actor?.id ?? null, action, String(target ?? ''), detail ? String(detail).slice(0, 500) : null, nowMs());
 
-// ---------------------------------------------------------------- mail (no SMTP dependency: outbox file + optional webhook)
+// ---------------------------------------------------------------- mail
+// Real SMTP when ROOKERY_SMTP_USER/PASS are set (see server/mail.js); otherwise an outbox file plus an optional webhook.
+export const mailMode = () => (smtpConfigured() ? 'smtp' : process.env.ROOKERY_MAIL_WEBHOOK ? 'webhook' : 'outbox');
 export function sendMail(to, subject, text) {
+  if (smtpConfigured()) { // nothing is written to disk: reset links stay out of files
+    return sendSmtp(to, subject, text).then(() => { console.log(`[mail] sent subject="${subject}"`); return true; }, (e) => { console.error(`[mail] FAILED subject="${subject}": ${e.message}`); return false; });
+  }
   const dir = path.join(ROOT, 'data', 'outbox'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}.txt`), `To: ${to}\nSubject: ${subject}\n\n${text}\n`);
   console.log(`[mail] to=${to} subject="${subject}" -> data/outbox/`);
   if (process.env.ROOKERY_MAIL_WEBHOOK) fetch(process.env.ROOKERY_MAIL_WEBHOOK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to, subject, text }) }).catch(() => {});
+  return Promise.resolve(false);
 }
 
 function fullUser(u) {
@@ -46,7 +53,7 @@ export const applyFilter = () => { try { S.configureFilter({ swears: setting('sw
 const setSetting = (k, v) => q.run('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', k, String(v));
 // Build id = hash of everything the browser loads, so it changes only when the site really changes (not on every restart).
 const BUILD = (() => { const h = crypto.createHash('sha1'); const walk = (d) => { for (const n of fs.readdirSync(d).sort()) { const f = path.join(d, n); const st = fs.statSync(f); if (st.isDirectory()) walk(f); else { h.update(f.slice(ROOT.length)); h.update(fs.readFileSync(f)); } } }; try { walk(path.join(ROOT, 'public')); walk(path.join(ROOT, 'shared')); } catch {} return h.digest('hex').slice(0, 12); })();
-route('GET', '/api/config', { auth: false }, () => ({ name: 'Rookery', free: true, build: BUILD, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signups: setting('signups', 'open') === 'open', mail: process.env.ROOKERY_MAIL_WEBHOOK ? 'webhook' : 'outbox', cats: core.ALL_CATS }));
+route('GET', '/api/config', { auth: false }, () => ({ name: 'Rookery', free: true, build: BUILD, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signups: setting('signups', 'open') === 'open', mail: mailMode(), cats: core.ALL_CATS }));
 
 // ---------------------------------------------------------------- auth
 route('GET', '/api/healthz', { auth: false }, () => ({ ok: true, backup: { enabled: backup.status.enabled, lastBackupAt: backup.status.lastBackupAt, error: backup.status.lastError ? 'see server logs' : null } }));
@@ -86,7 +93,7 @@ route('POST', '/api/auth/forgot', { auth: false, rl: ['forgot', 5, 3600_000] }, 
   if (u?.email) {
     const tok = S.randToken(24);
     q.run('INSERT INTO reset_tokens (token_hash,user_id,expires_at) VALUES (?,?,?)', S.sha256(tok), u.id, nowMs() + 3600_000);
-    sendMail(u.email, 'Reset your Rookery password', `Use this link within one hour:\n${origin}/#/reset/${tok}\n\nIf you did not ask for this, ignore this message.`);
+    sendMail(u.email, 'Reset your Rookery password', `Hi ${u.username},\n\nSomeone (hopefully you) asked to reset the password for your Rookery account. Use this link within one hour:\n\n${origin}/#/reset/${tok}\n\nIf you did not ask for this, you can ignore this message and your password will stay the same.\n\nRookery support`);
   }
   return { ok: true, message: 'If that account has an email address, a reset link has been sent. You can also reset with your recovery code.' };
 });

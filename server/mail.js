@@ -1,0 +1,50 @@
+// Sends email over SMTP with no dependencies (node:tls). Built for Gmail with an app password, works with any SMTP server.
+// Env: ROOKERY_SMTP_USER, ROOKERY_SMTP_PASS (required), ROOKERY_SMTP_HOST (smtp.gmail.com), ROOKERY_SMTP_PORT (465),
+//      ROOKERY_SMTP_FROM (defaults to the user), ROOKERY_SMTP_NAME ("Rookery"), ROOKERY_SMTP_SECURE ("0" = no TLS, for local tests only).
+import tls from 'node:tls';
+import net from 'node:net';
+import crypto from 'node:crypto';
+
+export const smtpConfigured = () => !!(process.env.ROOKERY_SMTP_USER && process.env.ROOKERY_SMTP_PASS);
+const clean = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();           // no header injection
+const isAddr = (s) => /^[^\s@<>"]{1,64}@[^\s@<>"]{1,255}$/.test(s);
+const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+const wrap = (s) => s.replace(/(.{76})/g, '$1\r\n');
+
+export function buildMessage({ from, name, to, subject, text }) {
+  const body = String(text).replace(/\r?\n/g, '\r\n'); // base64 body: no line can start with a dot, so no dot-stuffing is needed
+  return [
+    `From: ${name ? `"${clean(name).replace(/"/g, '')}" ` : ''}<${from}>`, `To: <${to}>`, `Subject: =?UTF-8?B?${b64(clean(subject))}?=`, `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${crypto.randomBytes(12).toString('hex')}@${from.split('@')[1] || 'rookery'}>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(b64(body)), '',
+  ].join('\r\n');
+}
+
+/** Resolves when the server accepted the message; rejects with a readable error otherwise. */
+export function sendSmtp(to, subject, text, env = process.env) {
+  const user = env.ROOKERY_SMTP_USER, pass = env.ROOKERY_SMTP_PASS, host = env.ROOKERY_SMTP_HOST || 'smtp.gmail.com', port = +env.ROOKERY_SMTP_PORT || 465;
+  const from = clean(env.ROOKERY_SMTP_FROM || user), secure = env.ROOKERY_SMTP_SECURE !== '0';
+  to = clean(to); if (!isAddr(to) || !isAddr(from)) return Promise.reject(new Error('bad address'));
+  const msg = buildMessage({ from, name: env.ROOKERY_SMTP_NAME || 'Rookery', to, subject, text });
+  return new Promise((resolve, reject) => {
+    const sock = secure ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
+    let buf = '', step = 0, done = false; sock.setTimeout(20000);
+    const finish = (err) => { if (done) return; done = true; try { sock.destroy(); } catch { /* closed */ } err ? reject(err) : resolve(); };
+    const send = (l) => sock.write(l + '\r\n');
+    // each step: [what to send once the previous reply arrives, the reply code we expect]
+    const plan = [
+      () => send('EHLO rookery'), () => send('AUTH PLAIN ' + b64(`\0${user}\0${pass}`)), () => send(`MAIL FROM:<${from}>`), () => send(`RCPT TO:<${to}>`), () => send('DATA'),
+      () => { sock.write(msg + '\r\n.\r\n'); }, () => send('QUIT'),
+    ];
+    const expect = [220, 250, 235, 250, 250, 354, 250];
+    sock.on('data', (d) => {
+      buf += d.toString('utf8'); let m;
+      while ((m = /^(\d{3})([ -])[^\r\n]*\r\n/.exec(buf))) { // handle multi-line replies: act on the last line only
+        const [line, code, more] = m; buf = buf.slice(line.length); if (more === '-') continue;
+        if (+code !== expect[step]) return finish(new Error(`SMTP ${code} at step ${step + 1}`));
+        if (step === plan.length - 1) { send('QUIT'); sock.end(); return finish(); } plan[step++]();
+      }
+    });
+    sock.on('timeout', () => finish(new Error('SMTP timeout'))); sock.on('error', (e) => finish(new Error('SMTP ' + (e.code || e.message))));
+    sock.on('close', () => finish(step >= plan.length - 1 ? null : new Error('SMTP closed early')));
+  });
+}
