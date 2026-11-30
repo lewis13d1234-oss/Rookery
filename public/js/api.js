@@ -16,7 +16,7 @@ export async function api(method, url, body) {
 export const get = (u) => api('GET', u); export const post = (u, b = {}) => api('POST', u, b); export const put = (u, b = {}) => api('PUT', u, b); export const del = (u) => api('DELETE', u);
 
 // ---------------- preferences (stored on the account when logged in, always mirrored in localStorage)
-export const DEFAULT_PREFS = { theme: 'dark', board: 'ember', pieces: 'rook', sound: true, notify: false, volume: 0.5, soundPack: 'wood', animations: true, bg: 'none', profileTheme: 'ember', coords: true, highlight: true, autoQueen: false, confirmResign: true };
+export const DEFAULT_PREFS = { theme: 'dark', board: 'ember', pieces: 'rook', sound: true, notify: false, volume: 0.5, soundPack: 'wood', animations: true, bg: 'none', profileTheme: 'ember', coords: true, highlight: true, autoQueen: false, confirmResign: true, premove: true };
 export const BOARDS = {
   ember: ['#ead9b7', '#a8693f', 'Ember'], walnut: ['#f0d9b5', '#b58863', 'Walnut'], moss: ['#eeeed2', '#769656', 'Moss'], slate: ['#dee3e6', '#8ca2ad', 'Slate'],
   ice: ['#e8f1f8', '#6b93b8', 'Ice'], rose: ['#f6e4e4', '#c27a8a', 'Rose'], midnight: ['#8c92ad', '#3b4166', 'Midnight'], sand: ['#f4ead2', '#c9a15b', 'Sand'],

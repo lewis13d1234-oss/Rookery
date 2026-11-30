@@ -47,6 +47,8 @@ export default async function game(root, ctx) {
     const gg = new Chess(fen);
     board.setPosition(fen, { lastMove: lm, check: gg.inCheck() ? board.kingSquare(gg.turnColor()) : null, animate });
     board.setInteractive(canMove(), mine() || 'w'); board.o.movableColor = mine() || 'w';
+    board.o.canPremove = !!G && G.status === 'active' && !spectating && !!mine() && viewPly == null && chess.turnColor() !== mine() && state.prefs.premove !== false;
+    if (!board.o.canPremove && chess.turnColor() !== mine()) board.clearPremove();
     moveList(movesEl, hist, viewPly ?? hist.length, goto, G.startFen.split(' ')[1], parseInt(G.startFen.split(' ')[5]) || 1);
     const cap = captured(fen); const o = mine() === 'b' ? 'b' : 'w';
     const mkCap = (c) => cap[c] + (((c === 'w' ? cap.diff : -cap.diff) > 0) ? ` +${Math.abs(cap.diff)}` : '');
@@ -112,13 +114,15 @@ export default async function game(root, ctx) {
   unsubs.push(on('ws:game', (m) => { if (m.game.id !== id) return; spectating = !!m.spectating; pendingGet = false; applyFull(m.game); }));
   unsubs.push(on('ws:move', (m) => {
     if (!mine_(m) || !G) return;
-    if (m.ply === chess.ply + 1) { const mv = chess.move(m.uci); if (!mv) { sendWs({ t: 'get', id }); return; } if (!(viewPly == null && lastMoveAt && Date.now() - lastMoveAt < 50)) soundForMove(mv, chess.inCheck()); }
+    let theirs = false;
+    if (m.ply === chess.ply + 1) { const mv = chess.move(m.uci); theirs = !!mv && mv.color !== mine(); if (!mv) { sendWs({ t: 'get', id }); return; } if (!(viewPly == null && lastMoveAt && Date.now() - lastMoveAt < 50)) soundForMove(mv, chess.inCheck()); }
     else if (m.ply <= chess.ply) { /* echo of our own optimistic move */ }
     else { sendWs({ t: 'get', id }); return; }
     G.uci = chess.historyUci(); G.moves = chess.history(); G.fen = m.fen; clocks = m.clocks; running = m.clockRunning; turn = m.turn; clockAt = serverNow(); G.canClaim = m.canClaim; G.drawOffer = null; refresh(viewPly == null);
+    if (theirs && !spectating && G.status === 'active' && turn === mine()) { const pm = board.takePremove(); if (pm) setTimeout(() => { if (G && G.status === 'active' && canMove()) Promise.resolve(onUserMove(pm.from, pm.to, pm.promo)).then((ok) => { if (!ok) toast('Premove not possible', 'info'); }); }, 40); }
     if (!spectating && G.status === 'active' && turn === mine()) yourMove(mine() === 'w' ? G.black.name : G.white.name);
   }));
-  unsubs.push(on('ws:end', (m) => { if (!mine_(m) || !G) return; G.status = m.status; G.result = m.result; G.reason = m.reason; G.ratingChange = m.ratingChange; clocks = m.clocks || clocks; running = false; ended = true; play(m.reason === 'checkmate' || m.reason === 'resignation' ? 'end' : 'end'); showEnd(); refresh(false); status.textContent = ''; }));
+  unsubs.push(on('ws:end', (m) => { if (!mine_(m) || !G) return; G.status = m.status; G.result = m.result; G.reason = m.reason; G.ratingChange = m.ratingChange; clocks = m.clocks || clocks; running = false; ended = true; board.clearPremove(); play(m.reason === 'checkmate' || m.reason === 'resignation' ? 'end' : 'end'); showEnd(); refresh(false); status.textContent = ''; }));
   unsubs.push(on('ws:draw_offer', (m) => { if (!mine_(m) || !G) return; G.drawOffer = m.by; drawActions(); if (m.by !== mine()) toast('Your opponent offers a draw', 'info'); }));
   unsubs.push(on('ws:draw_declined', (m) => { if (!mine_(m) || !G) return; G.drawOffer = null; drawActions(); toast('Draw declined'); }));
   unsubs.push(on('ws:rematch', (m) => { if (!mine_(m) || !G) return; G.rematch = m.rematch; drawActions(); if (m.declined) toast('Rematch declined'); }));

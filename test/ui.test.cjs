@@ -28,6 +28,13 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   // chat
   await W.fill('.chat input', 'hello there'); await W.press('.chat input', 'Enter'); await K.waitForSelector('.chat-log >> text=hello there', { timeout: 4000 }); ok(true, 'in-game chat delivered');
   await W.click('.quick-chat button:has-text("Good luck!")'); await K.waitForSelector('.chat-log >> text=Good luck!', { timeout: 5000 }); ok(true, 'quick chat message reaches the opponent');
+  // premove in a live game: white plays Bb5, then queues d2-d3 while it is black's turn; it plays by itself after black replies
+  await clickMove(W, 'f1', 'b5', wo); await K.waitForSelector('.piece[data-sq="b5"]', { timeout: 5000 });
+  await clickMove(W, 'd2', 'd3', wo); await W.waitForTimeout(150);
+  ok((await W.locator('.hl.pre').count()) === 2 && await W.locator('.piece[data-sq="d2"]').count() === 1, 'live game: premove queued and highlighted while waiting');
+  await dragMove(K, 'a7', 'a6', ko); await K.waitForSelector('.piece[data-sq="d3"]', { timeout: 6000 }).then(() => ok(true, 'live game: queued premove was played automatically after the reply'), () => ok(false, 'live game: queued premove was played automatically after the reply'));
+  ok((await W.locator('.hl.pre').count()) === 0, 'live game: premove highlight cleared after playing');
+  await dragMove(K, 'a6', 'b5', ko).catch(() => {}); // black takes the bishop if possible (keeps the position moving)
   await W.screenshot({ path: SH + '/game-desktop.png' });
   // resign + rematch
   W.once('dialog', () => {}); await K.click('button:has-text("Resign")'); await K.click('.modal .btn.primary'); await W.waitForSelector('.result-banner', { timeout: 5000 }); ok((await W.locator('.result-banner').textContent()).includes('won'), 'resignation ends game; winner sees banner');

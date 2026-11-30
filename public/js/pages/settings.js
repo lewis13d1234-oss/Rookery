@@ -36,7 +36,7 @@ export default async function settings(root, ctx) {
       return [h('section', { class: 'card' }, h('h2', null, 'Sound'), toggle('Sound effects', 'sound'), h('label', { class: 'field' }, h('span', null, 'Volume'), vol), h('div', { class: 'field' }, h('span', null, 'Sound pack'), packs),
         h('div', { class: 'row' }, ['move', 'capture', 'check', 'castle', 'notify'].map((k) => h('button', { class: 'btn small', onclick: () => play(k) }, '▶ ' + k))))];
     },
-    gameplay() { return [h('section', { class: 'card' }, h('h2', null, 'Gameplay'), toggle('Notify me when it is my move', 'notify', 'Flashes the tab title when you are in another tab; also shows a notification if your browser allows it.'), toggle('Auto-queen promotions', 'autoQueen', 'Promote to a queen without asking'), toggle('Confirm before resigning', 'confirmResign'))]; },
+    gameplay() { return [h('section', { class: 'card' }, h('h2', null, 'Gameplay'), toggle('Notify me when it is my move', 'notify', 'Flashes the tab title when you are in another tab; also shows a notification if your browser allows it.'), toggle('Auto-queen promotions', 'autoQueen', 'Promote to a queen without asking'), toggle('Confirm before resigning', 'confirmResign'), toggle('Premoves', 'premove', "Queue a move while it is your opponent's turn; it plays instantly when they move if it is legal"))]; },
     profile() {
       const bio = h('textarea', { rows: 4, maxLength: 300, value: state.user.bio || '' }); const country = h('input', { maxLength: 2, value: state.user.country || '', placeholder: 'GB', style: { width: '5em', textTransform: 'uppercase' } });
       const av = h('div', { class: 'row' });
