@@ -105,9 +105,9 @@ export const avatar = (u, size = 32) => {
 };
 /** Colour picker for premade avatars: swatches, a custom colour and a reset. onPick(colorOrNull). */
 export function avatarColorPicker(current, onPick) {
-  const sw = (c) => h('button', { class: 'swatch' + (current?.toLowerCase() === c ? ' on' : ''), type: 'button', style: { background: c }, 'aria-label': 'Background colour ' + c, 'aria-pressed': current?.toLowerCase() === c, onclick: () => onPick(c) });
-  const custom = h('input', { type: 'color', class: 'swatch-custom', value: current || '#2f8f9d', 'aria-label': 'Custom background colour', onchange: () => onPick(custom.value) });
-  return h('div', { class: 'swatches', role: 'group', 'aria-label': 'Avatar background colour' }, h('span', { class: 'muted small' }, 'Background'), ...AVATAR_COLORS.map(sw), custom, h('button', { class: 'btn ghost small', type: 'button', onclick: () => onPick(null) }, 'Reset'));
+  const sw = (c) => h('button', { class: 'av-swatch' + (current?.toLowerCase() === c ? ' on' : ''), type: 'button', style: { background: c }, 'aria-label': 'Background colour ' + c, 'aria-pressed': current?.toLowerCase() === c, onclick: () => onPick(c) });
+  const custom = h('input', { type: 'color', class: 'av-swatch-custom', value: current || '#2f8f9d', 'aria-label': 'Custom background colour', onchange: () => onPick(custom.value) });
+  return h('div', { class: 'av-swatches', role: 'group', 'aria-label': 'Avatar background colour' }, h('span', { class: 'muted small' }, 'Background'), ...AVATAR_COLORS.map(sw), custom, h('button', { class: 'btn ghost small', type: 'button', onclick: () => onPick(null) }, 'Reset'));
 }
 export function userLink(name, extra) { return h('a', { class: 'ulink', href: '#/u/' + encodeURIComponent(name) }, name, extra); }
 export function tabs(items, active, onSelect) {
