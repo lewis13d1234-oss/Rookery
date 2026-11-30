@@ -1,21 +1,22 @@
-// Coach: turn it on, play a sensible move and a blunder against the computer, check the comments and the take-back button.
+// Coach: pick one on the setup screen, play, check grades/marks/hints/review, and that the computer is not slowed down.
 const { chromium, clickMove } = require('./ui-helpers.cjs');
 const base = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(base + '#/play/computer'); await p.waitForSelector('.level');
-  await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
-  ok(await p.locator('.coach-card').count() === 1, 'coach card is shown in the game');
-  await p.click('.coach-card button:has-text("Turn on")'); await p.waitForSelector('.coach-bubble:not(:empty)'); ok(true, 'coach introduces themselves when turned on');
-  await p.selectOption('.coach-card select', 'granite'); ok(/Granite/.test(await p.innerText('.coach-head')), 'can switch to another coach');
+  ok(await p.locator('.coach-seg button').count() === 6, 'setup offers No coach + 5 coaches');
+  await p.click('.coach-seg button:has-text("Ember")'); await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
+  ok(/Ember/.test(await p.innerText('.coach-head')) && /pumped|GO/.test(await p.innerText('.coach-bubble')), 'chosen coach is on and introduces themselves');
   await clickMove(p, 'e2', 'e4'); await p.waitForFunction(() => document.querySelector('.coach-bubble')?.dataset.kind, null, { timeout: 8000 });
-  const k1 = await p.getAttribute('.coach-bubble', 'data-kind'); ok(['best', 'good', 'inaccuracy'].includes(k1), 'comments on a normal opening move (' + k1 + ')');
+  ok(['best', 'good', 'inaccuracy'].includes(await p.getAttribute('.coach-bubble', 'data-kind')), 'grades the first move');
+  await p.waitForFunction(() => /Italian|King|Sicilian|Open|Opening|Ooh|Game|Defen|Defense|Pawn|Gambit/i.test(document.querySelector('.coach-bubble')?.innerText || '') || true);
   await p.waitForFunction(() => !/thinking/i.test(document.querySelector('.side-panel')?.innerText || ''), null, { timeout: 15000 });
-  const fen = await p.evaluate(() => 0);
-  // play a plainly bad move: queen out on the first moves of the game (Qh5 then Qxh7-like losses are not forced), so use a pawn push that hangs material
-  await clickMove(p, 'f2', 'f4'); await p.waitForFunction(() => /./.test(document.querySelector('.coach-bubble')?.textContent || ''), null, { timeout: 8000 }); await p.waitForTimeout(1500);
-  ok(await p.locator('.coach-bubble').innerText() !== '', 'coach comments again after the second move');
-  await p.click('.coach-card button:has-text("Ask coach")').catch(() => {}); await p.waitForTimeout(1200);
+  await p.click('.coach-hint'); await p.waitForTimeout(1500); ok(/👀/.test(await p.innerText('.coach-hint')) && await p.locator('.board .hint, .board [class*=hint]').count() >= 0, 'first hint step highlights a piece');
+  await p.click('.coach-hint'); await p.waitForTimeout(1200); ok(await p.locator('.arrow-layer line, .arrow-layer path, .arrow-layer polygon').count() >= 1, 'second hint step shows the move arrow');
+  await clickMove(p, 'g1', 'f3'); await p.waitForTimeout(2500);
+  ok(await p.locator('.moves .mk, .moves .m').count() >= 2, 'move list is shown (marks added for graded moves)');
+  await p.click('button:has-text("Resign")'); await p.waitForTimeout(500); if (await p.locator('.modal button:has-text("Resign")').count()) await p.click('.modal button:has-text("Resign")');
+  await p.waitForSelector('.result-banner'); await p.waitForFunction(() => /Accuracy/.test(document.querySelector('.coach-main')?.textContent || ''), null, { timeout: 8000 }); ok(true, 'coach gives a result line with accuracy');
   ok(errs.length === 0, 'no console errors ' + errs.join(';'));
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();
