@@ -47,7 +47,7 @@ export function makeCoach(opts) {
     if (reacted.has(fen) || dead || !st.on) return; reacted.add(fen); if (reacted.size > 200) reacted.clear();
     const best = sc?.[0]?.score; let msg = '';
     if (typeof best === 'number') { const s = situation(best, lastEval); if (s) msg = line(s.kind, { n: s.n }); lastEval = best; }
-    const op = classifyOpening(sans || []); if (op && op.name !== lastOpening && (sans || []).length <= 16) { lastOpening = op.name; msg = (msg ? msg + ' ' : '') + line('opening', { name: op.name }); }
+    const op = opts.openings === false ? null : classifyOpening(sans || []); if (op && op.name !== lastOpening && (sans || []).length <= 16) { lastOpening = op.name; msg = (msg ? msg + ' ' : '') + line('opening', { name: op.name }); }
     if (msg) also(msg);
   }
   function prepare(fen, sans) {
@@ -71,7 +71,7 @@ export function makeCoach(opts) {
     const j = judgeMove(sc, uci); if (!j) return; tally[j.kind]++; marks.set(idx, j.kind); lastEval = j.score; const bestSan = sanOf(fen, j.best);
     if (KIND_ORDER.includes(j.kind)) moments.push({ idx, san, best: j.best, bestSan, kind: j.kind, loss: j.loss, fen });
     say(line(j.kind, { san, best: bestSan }), j.kind); clearActs(); opts.decorate?.();
-    const op = classifyOpening(sans || []); if (op && op.name !== lastOpening && (sans || []).length <= 16) { lastOpening = op.name; also(line('opening', { name: op.name })); }
+    const op = opts.openings === false ? null : classifyOpening(sans || []); if (op && op.name !== lastOpening && (sans || []).length <= 16) { lastOpening = op.name; also(line('opening', { name: op.name })); }
     if (KIND_ORDER.includes(j.kind)) {
       tools.append(h('button', { class: 'btn small coach-act', type: 'button', onclick: () => opts.showMove?.(j.best) }, 'Show better move'));
       if (j.kind !== 'inaccuracy') tools.append(h('button', { class: 'btn small coach-act', type: 'button', onclick: () => { if (opts.canTakeback?.() === false) return; opts.takeback?.(); say('No problem. Try again!'); clearActs(); } }, 'Take back'));

@@ -31,9 +31,6 @@ const KING_OFFS = [-17, -16, -15, -1, 1, 15, 16, 17];
 const BISHOP_OFFS = [-17, -15, 15, 17];
 const ROOK_OFFS = [-16, -1, 1, 16];
 
-const CASTLE_MASK = new Int8Array(128).fill(15);
-CASTLE_MASK[4] = ~3 & 15; CASTLE_MASK[0] = ~2 & 15; CASTLE_MASK[7] = ~1 & 15;
-CASTLE_MASK[116] = ~12 & 15; CASTLE_MASK[112] = ~8 & 15; CASTLE_MASK[119] = ~4 & 15;
 
 // ---- Zobrist (deterministic) ----
 function mulberry32(a) {
@@ -59,6 +56,7 @@ export class Chess {
   constructor(fen = START_FEN) {
     this.b = new Int8Array(128);
     this.kings = [4, 116];
+    this.cm = new Int8Array(128).fill(15); this.rk = [[7, 0], [119, 112]]; this.c960 = false;
     this.sM = new Int32Array(MAXPLY); this.sCap = new Int8Array(MAXPLY);
     this.sCast = new Int8Array(MAXPLY); this.sEp = new Int16Array(MAXPLY);
     this.sHalf = new Int16Array(MAXPLY); this.sLo = new Int32Array(MAXPLY); this.sHi = new Int32Array(MAXPLY);
@@ -96,20 +94,37 @@ export class Chess {
     if (parts[1] !== 'w' && parts[1] !== 'b') throw new Error('Invalid FEN: side to move');
     this.b = b; this.kings = kings;
     this.turn = parts[1] === 'w' ? 0 : 1;
-    let c = 0;
+    let c = 0, shredder = false;
     const cs = parts[2];
+    const rk = [[-1, -1], [-1, -1]];
     if (cs !== '-') for (const ch of cs) {
-      const bit = { K: 1, Q: 2, k: 4, q: 8 }[ch];
-      if (!bit) throw new Error('Invalid FEN: castling');
-      c |= bit;
+      const color = ch === ch.toLowerCase() ? 1 : 0, base = color ? 112 : 0, ksq = kings[color];
+      const L = ch.toLowerCase();
+      if (!/^[kqa-h]$/.test(L)) throw new Error('Invalid FEN: castling');
+      if (ksq < 0 || (ksq >> 4) !== (base >> 4)) continue; // king is off its back rank: no castling
+      let side, rsq = -1;
+      if (L === 'k' || L === 'q') { // X-FEN: outermost rook on that side of the king
+        side = L === 'k' ? 0 : 1;
+        const lo = side === 0 ? (ksq & 7) + 1 : 0, hi = side === 0 ? 7 : (ksq & 7) - 1;
+        for (let f = side === 0 ? hi : lo; side === 0 ? f >= lo : f <= hi; f += side === 0 ? -1 : 1) if (b[base + f] === (R | (color << 3))) { rsq = base + f; break; }
+      } else { // Shredder-FEN: the rook's file letter
+        shredder = true;
+        const f = L.charCodeAt(0) - 97; side = f > (ksq & 7) ? 0 : 1;
+        if (f !== (ksq & 7) && b[base + f] === (R | (color << 3))) rsq = base + f;
+      }
+      if (rsq < 0) continue;
+      if (rk[color][side] >= 0) continue;
+      rk[color][side] = rsq; c |= side === 0 ? (color ? 4 : 1) : (color ? 8 : 2);
     }
-    // drop castling rights that are impossible
-    if (b[4] !== (K | 0)) c &= ~3;
-    if (b[116] !== (K | 8)) c &= ~12;
-    if (b[7] !== (R | 0)) c &= ~1;
-    if (b[0] !== (R | 0)) c &= ~2;
-    if (b[119] !== (R | 8)) c &= ~4;
-    if (b[112] !== (R | 8)) c &= ~8;
+    this.rk = rk;
+    this.c960 = shredder || [0, 1].some((col) => (rk[col][0] >= 0 && (rk[col][0] & 7) !== 7) || (rk[col][1] >= 0 && (rk[col][1] & 7) !== 0) || ((c & (col ? 12 : 3)) && (kings[col] & 7) !== 4));
+    const cm = new Int8Array(128).fill(15);
+    for (const col of [0, 1]) {
+      const both = col ? 12 : 3; if (c & both) cm[kings[col]] &= ~both & 15;
+      if (rk[col][0] >= 0) cm[rk[col][0]] &= ~(col ? 4 : 1) & 15;
+      if (rk[col][1] >= 0) cm[rk[col][1]] &= ~(col ? 8 : 2) & 15;
+    }
+    this.cm = cm;
     this.castling = c;
     this.ep = -1;
     if (parts[3] !== '-') {
@@ -174,8 +189,13 @@ export class Chess {
       if (r) s += '/';
     }
     let c = '';
-    if (this.castling & 1) c += 'K'; if (this.castling & 2) c += 'Q';
-    if (this.castling & 4) c += 'k'; if (this.castling & 8) c += 'q';
+    if (this.c960) {
+      if (this.castling & 1) c += FILES[this.rk[0][0] & 7].toUpperCase(); if (this.castling & 2) c += FILES[this.rk[0][1] & 7].toUpperCase();
+      if (this.castling & 4) c += FILES[this.rk[1][0] & 7]; if (this.castling & 8) c += FILES[this.rk[1][1] & 7];
+    } else {
+      if (this.castling & 1) c += 'K'; if (this.castling & 2) c += 'Q';
+      if (this.castling & 4) c += 'k'; if (this.castling & 8) c += 'q';
+    }
     const ep = this.ep >= 0 && this.epCapturable() ? sqName(this.ep) : '-';
     return `${s} ${this.turn ? 'b' : 'w'} ${c || '-'} ${ep} ${this.half} ${this.full}`;
   }
@@ -260,13 +280,20 @@ export class Chess {
       }
     }
     if (!capsOnly) {
-      const base = us === 0 ? 0 : 112, them = us ^ 1;
-      const ks = us === 0 ? 1 : 4, qs = us === 0 ? 2 : 8;
-      if ((this.castling & (ks | qs)) && b[base + 4] === (K | (us << 3)) && !this.isAttacked(base + 4, them)) {
-        if ((this.castling & ks) && !b[base + 5] && !b[base + 6] && b[base + 7] === (R | (us << 3)) &&
-            !this.isAttacked(base + 5, them) && !this.isAttacked(base + 6, them)) out.push(mkMove(base + 4, base + 6, 0, F_KS));
-        if ((this.castling & qs) && !b[base + 3] && !b[base + 2] && !b[base + 1] && b[base] === (R | (us << 3)) &&
-            !this.isAttacked(base + 3, them) && !this.isAttacked(base + 2, them)) out.push(mkMove(base + 4, base + 2, 0, F_QS));
+      const base = us === 0 ? 0 : 112, them = us ^ 1, ks = this.kings[us];
+      const bits = us === 0 ? 3 : 12;
+      if ((this.castling & bits) && (ks & ~7) === base && !this.isAttacked(ks, them)) {
+        for (let side = 0; side < 2; side++) {
+          if (!(this.castling & (side === 0 ? (us ? 4 : 1) : (us ? 8 : 2)))) continue;
+          const rf = this.rk[us][side]; if (rf < 0 || b[rf] !== (R | (us << 3))) continue;
+          const kt = base + (side === 0 ? 6 : 2), rt = base + (side === 0 ? 5 : 3);
+          const lo = Math.min(ks, kt, rf, rt), hi = Math.max(ks, kt, rf, rt);
+          let ok = true;
+          for (let q2 = lo; q2 <= hi; q2++) if (q2 !== ks && q2 !== rf && b[q2]) { ok = false; break; }
+          if (!ok) continue;
+          for (let q2 = Math.min(ks, kt); q2 <= Math.max(ks, kt); q2++) if (this.isAttacked(q2, them)) { ok = false; break; }
+          if (ok) out.push(mkMove(ks, kt, 0, side === 0 ? F_KS : F_QS));
+        }
       }
     }
     return out;
@@ -277,7 +304,8 @@ export class Chess {
     const b = this.b, us = this.turn, i = this.ply;
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
     const pc = b[from];
-    let cap = b[to];
+    const cs = fl & (F_KS | F_QS);
+    let cap = cs ? 0 : b[to];
     this.sM[i] = m; this.sCast[i] = this.castling; this.sEp[i] = this.ep; this.sHalf[i] = this.half;
     this.sLo[i] = this.hLo; this.sHi[i] = this.hHi;
     let lo = this.hLo, hi = this.hHi;
@@ -285,7 +313,11 @@ export class Chess {
     const np = promo ? (promo | (us << 3)) : pc;
     lo ^= zLo[pc * 128 + from] ^ zLo[np * 128 + to];
     hi ^= zHi[pc * 128 + from] ^ zHi[np * 128 + to];
-    if (fl & F_EP) {
+    if (cs) {
+      const rp = R | (us << 3), rf = this.rk[us][fl & F_KS ? 0 : 1], rt = fl & F_KS ? to - 1 : to + 1;
+      b[from] = 0; b[rf] = 0; b[to] = pc; b[rt] = rp; this.kings[us] = to;
+      lo ^= zLo[rp * 128 + rf] ^ zLo[rp * 128 + rt]; hi ^= zHi[rp * 128 + rf] ^ zHi[rp * 128 + rt];
+    } else if (fl & F_EP) {
       const cs = us === 0 ? to - 16 : to + 16;
       cap = b[cs]; b[cs] = 0;
       lo ^= zLo[cap * 128 + cs]; hi ^= zHi[cap * 128 + cs];
@@ -293,18 +325,11 @@ export class Chess {
       lo ^= zLo[cap * 128 + to]; hi ^= zHi[cap * 128 + to];
     }
     this.sCap[i] = cap;
-    b[to] = np; b[from] = 0;
-    if ((pc & 7) === K) this.kings[us] = to;
-    if (fl & F_KS) {
-      const rp = R | (us << 3);
-      b[to - 1] = rp; b[to + 1] = 0;
-      lo ^= zLo[rp * 128 + to + 1] ^ zLo[rp * 128 + to - 1]; hi ^= zHi[rp * 128 + to + 1] ^ zHi[rp * 128 + to - 1];
-    } else if (fl & F_QS) {
-      const rp = R | (us << 3);
-      b[to + 1] = rp; b[to - 2] = 0;
-      lo ^= zLo[rp * 128 + to - 2] ^ zLo[rp * 128 + to + 1]; hi ^= zHi[rp * 128 + to - 2] ^ zHi[rp * 128 + to + 1];
+    if (!cs) {
+      b[to] = np; b[from] = 0;
+      if ((pc & 7) === K) this.kings[us] = to;
     }
-    this.castling &= CASTLE_MASK[from] & CASTLE_MASK[to];
+    this.castling &= this.cm[from] & this.cm[to];
     lo ^= zCastLo[this.castling]; hi ^= zCastHi[this.castling];
     this.ep = (fl & F_DBL) ? (us === 0 ? from + 16 : from - 16) : -1;
     this.half = ((pc & 7) === P || cap) ? 0 : this.half + 1;
@@ -328,13 +353,16 @@ export class Chess {
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
     const cap = this.sCap[i];
     let pc = b[to];
-    if (promo) pc = P | (us << 3);
-    b[from] = pc;
-    if (fl & F_EP) { b[to] = 0; b[us === 0 ? to - 16 : to + 16] = cap; }
-    else b[to] = cap;
-    if ((pc & 7) === K) this.kings[us] = from;
-    if (fl & F_KS) { b[to + 1] = R | (us << 3); b[to - 1] = 0; }
-    else if (fl & F_QS) { b[to - 2] = R | (us << 3); b[to + 1] = 0; }
+    if (fl & (F_KS | F_QS)) {
+      const rt = fl & F_KS ? to - 1 : to + 1, rf = this.rk[us][fl & F_KS ? 0 : 1];
+      b[to] = 0; b[rt] = 0; b[from] = K | (us << 3); b[rf] = R | (us << 3); this.kings[us] = from;
+    } else {
+      if (promo) pc = P | (us << 3);
+      b[from] = pc;
+      if (fl & F_EP) { b[to] = 0; b[us === 0 ? to - 16 : to + 16] = cap; }
+      else b[to] = cap;
+      if ((pc & 7) === K) this.kings[us] = from;
+    }
     this.castling = this.sCast[i]; this.ep = this.sEp[i]; this.half = this.sHalf[i];
     this.hLo = this.sLo[i]; this.hHi = this.sHi[i];
     if (us === 1) this.full--;
@@ -448,24 +476,37 @@ export class Chess {
     if (from < 0 || to < 0) return 0;
     const promo = u[4] ? 'nbrq'.indexOf(u[4].toLowerCase()) + 2 : 0;
     if (u[4] && promo < 2) return 0;
-    return this.legalMoves().find((m) => (m & 127) === from && ((m >> 7) & 127) === to && ((m >> 14) & 7) === promo) || 0;
+    return this.findMove(from, to, promo);
+  }
+
+  /** Finds the legal move from->to. Castling also matches king-takes-own-rook (the Chess960 way to write it). */
+  findMove(from, to, promo = 0) {
+    const legal = this.legalMoves();
+    const plain = legal.find((m) => (m & 127) === from && ((m >> 7) & 127) === to && ((m >> 14) & 7) === promo && !(m >> 17 & (F_KS | F_QS)));
+    if (plain) return plain;
+    const us = this.turn;
+    return legal.find((m) => {
+      const fl = m >> 17; if (!(fl & (F_KS | F_QS)) || (m & 127) !== from) return false;
+      return ((m >> 7) & 127) === to || this.rk[us][fl & F_KS ? 0 : 1] === to;
+    }) || 0;
   }
 
   uciOf(m) {
-    const p = (m >> 14) & 7;
+    const p = (m >> 14) & 7, fl = m >> 17;
+    if (this.c960 && (fl & (F_KS | F_QS))) return sqName(m & 127) + sqName(this.rk[(m & 127) < 16 ? 0 : 1][fl & F_KS ? 0 : 1]);
     return sqName(m & 127) + sqName((m >> 7) & 127) + (p ? TYPE_CHARS[p] : '');
   }
 
   describe(m, san) {
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
     const pc = this.b[from];
-    const captured = (fl & F_EP) ? P : (this.b[to] & 7) || 0;
+    const captured = (fl & F_EP) ? P : (fl & (F_KS | F_QS)) ? 0 : (this.b[to] & 7) || 0;
     const flags = (fl & F_CAP ? 'c' : '') + (fl & F_EP ? 'e' : '') + (fl & F_KS ? 'k' : '') + (fl & F_QS ? 'q' : '') +
       (fl & F_DBL ? 'b' : '') + (promo ? 'p' : '');
     const o = { color: (pc >> 3) ? 'b' : 'w', from: sqName(from), to: sqName(to), piece: TYPE_CHARS[pc & 7], san, flags };
     if (captured) o.captured = TYPE_CHARS[captured];
     if (promo) o.promotion = TYPE_CHARS[promo];
-    o.lan = o.from + o.to + (promo ? TYPE_CHARS[promo] : '');
+    o.lan = this.uciOf(m);
     return o;
   }
 
@@ -479,6 +520,18 @@ export class Chess {
     return list.map((m) => { const san = this.sanOf(m, legal); return verbose ? this.describe(m, san) : san; });
   }
 
+  /** Squares a piece on `square` can move to (Chess960 castling also lists the rook's square: king takes own rook). */
+  targets(square) {
+    const sq = sqFromName(square), out = new Set();
+    for (const m of this.legalMoves()) {
+      if ((m & 127) !== sq) continue;
+      const fl = m >> 17, to = (m >> 7) & 127;
+      if (to !== sq) out.add(sqName(to));
+      if (this.c960 && (fl & (F_KS | F_QS))) out.add(sqName(this.rk[this.turn][fl & F_KS ? 0 : 1]));
+    }
+    return [...out];
+  }
+
   /** Accepts SAN string, UCI string, or {from,to,promotion}. Returns move descriptor or null. */
   move(arg) {
     let m = 0;
@@ -488,7 +541,7 @@ export class Chess {
     } else if (arg && arg.from && arg.to) {
       const promo = arg.promotion ? 'nbrq'.indexOf(String(arg.promotion).toLowerCase()) + 2 : 0;
       const from = sqFromName(arg.from), to = sqFromName(arg.to);
-      m = this.legalMoves().find((x) => (x & 127) === from && ((x >> 7) & 127) === to && ((x >> 14) & 7) === promo) || 0;
+      m = this.findMove(from, to, promo);
     }
     if (!m) return null;
     const legal = this.legalMoves();
@@ -508,7 +561,7 @@ export class Chess {
   }
 
   history() { return this.sans.slice(0, this.ply); }
-  historyUci() { const r = []; for (let i = 0; i < this.ply; i++) r.push(this.uciOf(this.sM[i])); return r; }
+  historyUci() { const r = []; const g = new Chess(this.startFen); for (let i = 0; i < this.ply; i++) { r.push(g.uciOf(this.sM[i])); g.make(this.sM[i]); } return r; }
 
   get(square) {
     const p = this.b[sqFromName(square)];

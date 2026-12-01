@@ -13,7 +13,7 @@ function card(k, title, detail, onResume) {
 }
 export const resumeCard = (k, title, detail, onResume) => card(k, title, detail, onResume);
 export function installResume() {
-  window.__rkSaveCpu = (o, moves, clocks) => save('cpu', { opts: { level: o.level, human: o.human, initial: o.initial, inc: o.inc }, moves, clocks, ts: Date.now() });
+  window.__rkSaveCpu = (o, moves, clocks) => save('cpu', { opts: { level: o.level, human: o.human, initial: o.initial, inc: o.inc, mode: o.mode, startFen: o.startFen }, moves, clocks, ts: Date.now() });
   window.__rkClearCpu = () => save('cpu', null);
   window.__rkResumeCard = (go) => card('cpu', 'Unfinished game against the computer', (r) => `${(LEVELS.find((l) => l.id === r.opts.level) || {}).name || 'Computer'}, you play ${r.opts.human === 'w' ? 'White' : 'Black'} · ${Math.ceil(r.moves.length / 2)} moves`, go);
 }

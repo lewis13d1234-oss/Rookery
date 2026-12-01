@@ -2,6 +2,7 @@ import { h, clear, toast, confirmBox, avatar, fmtClock, drawToggle } from '../ut
 import { state, post } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
+import { MODES, ODDS, modeInfo, modeFen } from '/shared/modes.js';
 import { toPgn } from '/shared/pgn.js';
 import { soundForMove, play } from '../sound.js';
 import { makeCoach, COACHES, coachPref, setCoachPref } from '../coach.js';
@@ -12,41 +13,47 @@ import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from
 const TCS = [['No clock', 0, 0], ['1+0', 60, 0], ['3+2', 180, 2], ['5+0', 300, 0], ['10+0', 600, 0], ['15+10', 900, 10]];
 export default async function computer(root, ctx) {
   ctx.setTitle('Play the computer'); ctx.wide();
-  let level = +localStorage.getItem('rk_level') || 3, color = 'w', tcIdx = 0;
+  let level = +localStorage.getItem('rk_level') || 3, color = 'w', tcIdx = 0, mode = 'standard', oddsCpu = true;
   const setup = h('div', { class: 'card setup' });
-  const coachBox = h('div', { class: 'seg coach-seg' }), levelBox = h('div', { class: 'levels' }), colorBox = h('div', { class: 'seg' }), tcBox = h('div', { class: 'seg' });
+  const modeBox = h('div', { class: 'seg mode-seg' }), modeNote = h('p', { class: 'muted small' }), oddsBox = h('div', { class: 'seg' }), coachBox = h('div', { class: 'seg coach-seg' }), levelBox = h('div', { class: 'levels' }), colorBox = h('div', { class: 'seg' }), tcBox = h('div', { class: 'seg' });
+  const oddsLabel = h('h3', { style: { marginTop: '16px' } }, 'Who starts without the piece?');
   const drawSetup = () => {
     clear(levelBox); for (const l of LEVELS) levelBox.append(h('button', { class: 'level' + (l.id === level ? ' active' : ''), onclick: () => { level = l.id; localStorage.setItem('rk_level', level); drawSetup(); } }, h('span', { 'aria-hidden': 'true' }, persona(l.id).icon + ' '), h('strong', null, l.name), h('span', { class: 'muted small' }, ' ' + persona(l.id).name + ' · ≈' + l.approxElo)));
+    clear(modeBox); for (const m of MODES) modeBox.append(h('button', { class: mode === m.id ? 'active' : '', onclick: () => { mode = m.id; drawSetup(); } }, `${m.icon} ${m.name}`));
+    modeNote.textContent = modeInfo(mode).blurb;
+    clear(oddsBox); oddsBox.hidden = !ODDS.has(mode); for (const [v, t] of [[true, 'The computer'], [false, 'Me']]) oddsBox.append(h('button', { class: oddsCpu === v ? 'active' : '', onclick: () => { oddsCpu = v; drawSetup(); } }, t));
+    oddsLabel.hidden = !ODDS.has(mode);
     clear(coachBox); { const pref = coachPref(); for (const [id, t] of [['off', 'No coach'], ...COACHES.map((c) => [c.id, `${c.icon} ${c.name.replace('Coach ', '')}`])]) coachBox.append(h('button', { class: (id === 'off' ? !pref.on : pref.on && pref.who === id) ? 'active' : '', title: COACHES.find((c) => c.id === id)?.about || 'Play without a coach', onclick: () => { setCoachPref(id === 'off' ? { on: false } : { on: true, who: id }); drawSetup(); } }, t)); }
     clear(colorBox); for (const [c, t] of [['w', '♔ White'], ['r', '🎲 Random'], ['b', '♚ Black']]) colorBox.append(h('button', { class: color === c ? 'active' : '', onclick: () => { color = c; drawSetup(); } }, t));
     clear(tcBox); TCS.forEach(([t], i) => tcBox.append(h('button', { class: tcIdx === i ? 'active' : '', onclick: () => { tcIdx = i; drawSetup(); } }, t)));
   };
   drawSetup();
   setup.append(h('h1', null, 'Play the computer'), h('p', { class: 'muted' }, 'Free, unlimited games against the Rookery engine, right in your browser. Strength labels are rough estimates, not measured ratings.'),
-    h('h3', null, 'Strength'), levelBox, h('h3', { style: { marginTop: '16px' } }, 'You play'), colorBox, h('h3', { style: { marginTop: '16px' } }, 'Clock'), tcBox, h('h3', { style: { marginTop: '16px' } }, 'Coach'), coachBox, h('p', { class: 'muted small' }, 'A coach grades your moves, gives hints and reviews the game. Switch one on or off during the game any time.'),
+    h('h3', null, 'Game mode'), modeBox, modeNote, oddsLabel, oddsBox, h('h3', { style: { marginTop: '16px' } }, 'Strength'), levelBox, h('h3', { style: { marginTop: '16px' } }, 'You play'), colorBox, h('h3', { style: { marginTop: '16px' } }, 'Clock'), tcBox, h('h3', { style: { marginTop: '16px' } }, 'Coach'), coachBox, h('p', { class: 'muted small' }, 'A coach grades your moves, gives hints and reviews the game. Switch one on or off during the game any time.'),
     h('div', { style: { marginTop: '20px' } }, h('button', { class: 'btn primary large', onclick: () => start() }, 'Start game'), ' ', h('a', { class: 'btn large', href: '#/botmatch' }, '🤖 Watch two computers play')));
   root.append(setup);
   let cleanup = () => {};
   function start() {
     clear(root); const c = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color; const [, tcI, tcInc] = TCS[tcIdx];
-    cleanup = playGame(root, ctx, { level, human: c, initial: tcI, inc: tcInc, again: () => { cleanup(); clear(root); root.append(setup); } });
+    const odds = ODDS.has(mode) ? (oddsCpu ? (c === 'w' ? 'b' : 'w') : c) : 'b';
+    cleanup = playGame(root, ctx, { mode, startFen: modeFen(mode, { oddsFor: odds }), level, human: c, initial: tcI, inc: tcInc, again: () => { cleanup(); clear(root); root.append(setup); } });
   }
   return () => cleanup();
 }
 
 function playGame(root, ctx, o) {
-  const lvl = LEVELS.find((l) => l.id === o.level); const chess = new Chess(START_FEN); const cpuColor = o.human === 'w' ? 'b' : 'w';
+  const lvl = LEVELS.find((l) => l.id === o.level); const chess = new Chess(o.startFen); const cpuColor = o.human === 'w' ? 'b' : 'w';
   let coach = null, over = null, thinking = false, viewPly = null, board, clocks = [o.initial * 1000, o.initial * 1000], last = Date.now(), timer = null, token = 0, hintArrow = false, dead = false, saved = false;
   const topClock = clockEl(), botClock = clockEl(), boardHost = h('div'), movesEl = h('div', { class: 'moves' }), banner = h('div'), status = h('div', { class: 'muted small' }), actions = h('div', { class: 'controls' });
   const cpuStrip = playerStrip(h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' } }, persona(o.level).icon), h('strong', null, `${persona(o.level).name} (${lvl.name})`), `≈${lvl.approxElo}`, o.human === 'w' ? topClock : botClock);
   const meStrip = playerStrip(avatar(state.user || { username: 'You' }, 34), h('strong', null, state.user?.username || 'You'), '', o.human === 'w' ? botClock : topClock);
   const coachHost = h('div'), top = h('div'), bot = h('div'); top.append(cpuStrip); bot.append(meStrip);
   const navBtns = h('div', { class: 'nav-btns' }, [['⏮', () => goto(0)], ['◀', () => goto((viewPly ?? chess.ply) - 1)], ['▶', () => goto((viewPly ?? chess.ply) + 1)], ['⏭', () => goto(null)]].map(([t, f]) => h('button', { class: 'btn small', onclick: f }, t)));
-  root.append(h('div', { class: 'game-layout' }, h('div', { class: 'board-col' }, top, boardHost, bot), h('div', { class: 'side-panel' }, h('div', { class: 'card' }, h('strong', null, `Playing: ${o.human === 'w' ? 'White' : 'Black'}`), h('div', { class: 'muted small' }, o.initial ? `Clock ${o.initial / 60}+${o.inc}` : 'No clock'), status), banner, coachHost, h('div', { class: 'card' }, h('p', { class: 'panel-title' }, 'Moves'), movesEl, navBtns), h('div', { class: 'card' }, actions))));
-  board = new Board(boardHost, { orientation: o.human, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: o.human, legalTargets: (sq) => [...new Set(chess.moves({ square: sq, verbose: true }).map((m) => m.to))], onMove: onUser });
-  coach = makeCoach({ showMove: (uci) => { board.setArrows([{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: 'rgba(80,200,120,.9)' }]); board.o.keepArrows = true; hintArrow = true; }, hintSquare: (uci) => { board.setHints([uci.slice(0, 2)]); hintArrow = true; }, clearHints: () => { if (hintArrow) { board.setArrows([]); board.setHints([]); hintArrow = false; } }, goto: (ply) => goto(ply), takeback: () => { takeback(); coach?.forget(chess.ply); }, canTakeback: () => { if (thinking) { toast('Wait for the computer to move first.', 'info'); return false; } return true; }, decorate: () => coach?.decorate(movesEl) });
+  root.append(h('div', { class: 'game-layout' }, h('div', { class: 'board-col' }, top, boardHost, bot), h('div', { class: 'side-panel' }, h('div', { class: 'card' }, h('strong', null, `Playing: ${o.human === 'w' ? 'White' : 'Black'}${o.mode === 'standard' ? '' : ' · ' + modeInfo(o.mode).name}`), h('div', { class: 'muted small' }, o.initial ? `Clock ${o.initial / 60}+${o.inc}` : 'No clock'), status), banner, coachHost, h('div', { class: 'card' }, h('p', { class: 'panel-title' }, 'Moves'), movesEl, navBtns), h('div', { class: 'card' }, actions))));
+  board = new Board(boardHost, { orientation: o.human, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: o.human, legalTargets: (sq) => chess.targets(sq), onMove: onUser });
+  coach = makeCoach({ openings: o.mode === 'standard', showMove: (uci) => { board.setArrows([{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: 'rgba(80,200,120,.9)' }]); board.o.keepArrows = true; hintArrow = true; }, hintSquare: (uci) => { board.setHints([uci.slice(0, 2)]); hintArrow = true; }, clearHints: () => { if (hintArrow) { board.setArrows([]); board.setHints([]); hintArrow = false; } }, goto: (ply) => goto(ply), takeback: () => { takeback(); coach?.forget(chess.ply); }, canTakeback: () => { if (thinking) { toast('Wait for the computer to move first.', 'info'); return false; } return true; }, decorate: () => coach?.decorate(movesEl) });
   coachHost.append(coach.el);
-  const fenAt = (n) => { const g = new Chess(START_FEN); chess.history().slice(0, n).forEach((s) => g.move(s)); return g.fen(); };
+  const fenAt = (n) => { const g = new Chess(o.startFen); chess.history().slice(0, n).forEach((s) => g.move(s)); return g.fen(); };
   function goto(n) { viewPly = n == null || n >= chess.ply ? null : Math.max(0, n); refresh(false); }
   function refresh(animate = true) {
     if (!over && viewPly == null && chess.turnColor() === o.human) coach?.prepare(chess.fen(), chess.history());
@@ -73,7 +80,7 @@ function playGame(root, ctx, o) {
     } else actions.append(h('button', { class: 'btn primary', onclick: o.again }, '↻ New game'), h('button', { class: 'btn', onclick: analyseGame }, '🔍 Analyse game'), h('button', { class: 'btn', onclick: () => { const t = toPgn({ headers: { White: o.human === 'w' ? (state.user?.username || 'Human') : `Computer (${lvl.name})`, Black: o.human === 'b' ? (state.user?.username || 'Human') : `Computer (${lvl.name})` }, moves: chess.history(), result: over.result }); navigator.clipboard?.writeText(t); toast('PGN copied to clipboard', 'success'); } }, '📋 Copy PGN'));
     actions.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => board.flip() }, '⇅ Flip'));
   }
-  function analyseGame() { try { sessionStorage.setItem('rk_analyse_pgn', toPgn({ headers: { White: o.human === 'w' ? (state.user?.username || 'You') : `Computer (${lvl.name})`, Black: o.human === 'b' ? (state.user?.username || 'You') : `Computer (${lvl.name})` }, moves: chess.history(), result: over?.result || '*' })); } catch {} ctx.navigate('/analysis'); }
+  function analyseGame() { try { sessionStorage.setItem('rk_analyse_pgn', toPgn({ headers: { White: o.human === 'w' ? (state.user?.username || 'You') : `Computer (${lvl.name})`, Black: o.human === 'b' ? (state.user?.username || 'You') : `Computer (${lvl.name})`, ...(o.mode === 'standard' ? {} : { Variant: o.mode === 'chess960' ? 'Chess960' : modeInfo(o.mode).name }) }, moves: chess.history(), result: over?.result || '*', fen: o.startFen })); } catch {} ctx.navigate('/analysis'); }
   function advanceClock() { const now = Date.now(); if (o.initial && chess.ply >= 2) { const i = 1 - chess.turn; clocks[i] = Math.max(0, clocks[i] - (now - last)) + (o.inc * 1000); } last = now; }
   function afterMove(mv) {
     soundForMove(mv, chess.inCheck()); hintArrow && (board.setArrows([]), board.setHints([]), hintArrow = false);
@@ -83,7 +90,7 @@ function playGame(root, ctx, o) {
     if (over || thinking || chess.turnColor() !== o.human || viewPly != null) return false;
     const p = promo || (state.prefs.autoQueen ? undefined : undefined);
     const fenBefore = chess.fen(); const mv = chess.move({ from, to, promotion: promo }); if (!mv) return false;
-    coach?.judge(fenBefore, from + to + (promo || ''), mv.san, chess.ply - 1, chess.history());
+    coach?.judge(fenBefore, mv.lan, mv.san, chess.ply - 1, chess.history());
     if (o.initial && chess.ply >= 3) { const now = Date.now(); clocks[1 - chess.turn] = Math.max(0, clocks[1 - chess.turn] - (now - last)) + o.inc * 1000; last = now; } else last = Date.now();
     afterMove(mv); return true;
   }
@@ -109,7 +116,7 @@ function playGame(root, ctx, o) {
     if (over) return; over = { result, reason }; coach?.end(result === '1/2-1/2' ? 'draw' : result === (o.human === 'w' ? '1-0' : '0-1') ? 'win' : 'lose'); token++; cancelEngine(); thinking = false; clearInterval(timer); status.textContent = '';
     const r = resultText(result, reason, o.human); banner.append(h('div', { class: 'result-banner' }, h('h3', null, r.title), h('div', { class: 'muted' }, `${result} · ${r.sub}`), h('div', { class: 'quip' }, saying(o.level, result === '1/2-1/2' ? 'draw' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'lose' : 'win'))))); play(result === '1/2-1/2' ? 'end' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'win' : 'end'));
     refresh(false);
-    if (state.user && chess.ply > 0 && !saved) { saved = true; post('/api/games/computer', { moves: chess.history(), level: o.level, color: o.human, result, reason, initial: o.initial, inc: o.inc }).then(() => status.textContent = 'Game saved to your profile.').catch(() => {}); }
+    if (state.user && chess.ply > 0 && !saved) { saved = true; post('/api/games/computer', { fen: o.startFen, moves: chess.history(), level: o.level, color: o.human, result, reason, initial: o.initial, inc: o.inc }).then(() => status.textContent = 'Game saved to your profile.').catch(() => {}); }
   }
   timer = setInterval(paintClocks, 100);
   const keyH = (e) => { if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (e.key === 'ArrowLeft') goto((viewPly ?? chess.ply) - 1); else if (e.key === 'ArrowRight') goto((viewPly ?? chess.ply) + 1); };

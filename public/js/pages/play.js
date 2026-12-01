@@ -12,8 +12,12 @@ export default async function play(root, ctx) {
   const ratedBox = h('div', { class: 'seg' });
   const setRated = (v) => { rated = v; [...ratedBox.children].forEach((b, i) => b.classList.toggle('active', (i === 0) === v)); };
   ratedBox.append(h('button', { onclick: () => setRated(true) }, 'Rated'), h('button', { onclick: () => setRated(false) }, 'Casual')); setRated(rated);
+  let v960 = false; const vr = () => (v960 ? 'chess960' : undefined);
+  const modeBox = h('div', { class: 'seg' }), modeNote = h('div', { class: 'muted small', style: { marginTop: '6px' } });
+  const drawMode = () => { clear(modeBox); for (const [v, t] of [[false, '♟ Standard'], [true, '🎲 Chess960']]) modeBox.append(h('button', { class: v960 === v ? 'active' : '', onclick: () => { v960 = v; ratedBox.hidden = v; drawMode(); } }, t)); modeNote.textContent = v960 ? 'Chess960: shuffled back rank, same for both players. These games are casual (unrated).' : ''; };
+  drawMode();
   const need = () => { if (!state.user) { toast('Log in to play online — it is free', 'info'); ctx.navigate('/login?next=' + encodeURIComponent('/play')); return false; } return true; };
-  const quick = (i, inc) => { if (!need()) return; sendWs({ t: 'quick', initial: i, inc, rated }); showWaiting(`Finding an opponent for ${label(i, inc)}…`); };
+  const quick = (i, inc) => { if (!need()) return; sendWs({ t: 'quick', initial: i, inc, rated: rated && !v960, variant: vr() }); showWaiting(`Finding an opponent for ${label(i, inc)}…`); };
   function showWaiting(text) {
     clear(status); waiting = true;
     status.append(h('div', { class: 'card waiting' }, h('div', { class: 'spinner' }), h('div', null, h('strong', null, text), h('div', { class: 'muted small' }, 'Matched with players of a similar rating. The search widens the longer you wait.')), h('button', { class: 'btn', onclick: () => { sendWs({ t: 'cancel_seek' }); } }, 'Cancel')));
@@ -26,22 +30,22 @@ export default async function play(root, ctx) {
   const custom = h('div', { class: 'card' }, h('h3', null, '⚙ Custom time control'), h('div', { class: 'row' }, h('label', { class: 'field', style: { margin: 0 } }, h('span', null, 'Minutes'), cm), h('label', { class: 'field', style: { margin: 0 } }, h('span', null, 'Increment (s)'), ci)),
     h('div', { class: 'row', style: { marginTop: '12px' } },
       h('button', { class: 'btn primary', onclick: () => quick(Math.round(+cm.value * 60), +ci.value) }, 'Quick match'),
-      h('button', { class: 'btn', onclick: () => { if (need()) { sendWs({ t: 'seek', initial: Math.round(+cm.value * 60), inc: +ci.value, rated }); toast('Challenge posted to the lobby'); } } }, 'Post to lobby'),
-      h('button', { class: 'btn', onclick: () => { if (!need()) return; sendWs({ t: 'invite', initial: Math.round(+cm.value * 60), inc: +ci.value, rated: false, color: 'random' }); } }, '🔗 Invite link')));
+      h('button', { class: 'btn', onclick: () => { if (need()) { sendWs({ t: 'seek', initial: Math.round(+cm.value * 60), inc: +ci.value, rated: rated && !v960, variant: vr() }); toast('Challenge posted to the lobby'); } } }, 'Post to lobby'),
+      h('button', { class: 'btn', onclick: () => { if (!need()) return; sendWs({ t: 'invite', initial: Math.round(+cm.value * 60), inc: +ci.value, rated: false, color: 'random', variant: vr() }); } }, '🔗 Invite link')));
   unsubs.push(on('ws:invite_created', (m) => { ctx.navigate('/game/' + m.id); }));
   // friend challenge
   const fr = h('input', { placeholder: 'Username', 'aria-label': 'Friend username' });
-  const challenge = h('div', { class: 'card' }, h('h3', null, '⚔ Challenge a player'), h('div', { class: 'row' }, fr, h('button', { class: 'btn', onclick: () => { if (!need() || !fr.value.trim()) return; sendWs({ t: 'challenge', to: fr.value.trim(), initial: Math.round(+cm.value * 60), inc: +ci.value, rated }); } }, 'Send challenge')), h('p', { class: 'muted small' }, 'Uses the custom time control above. The player must be online — otherwise create an invite link.'));
+  const challenge = h('div', { class: 'card' }, h('h3', null, '⚔ Challenge a player'), h('div', { class: 'row' }, fr, h('button', { class: 'btn', onclick: () => { if (!need() || !fr.value.trim()) return; sendWs({ t: 'challenge', to: fr.value.trim(), initial: Math.round(+cm.value * 60), inc: +ci.value, rated: rated && !v960, variant: vr() }); } }, 'Send challenge')), h('p', { class: 'muted small' }, 'Uses the custom time control above. The player must be online — otherwise create an invite link.'));
   unsubs.push(on('ws:challenge_sent', (m) => toast('Challenge sent to ' + m.to, 'success')));
   // lobby
   const lobby = h('div', { class: 'list' });
-  const drawLobby = (seeks) => { clear(lobby); const others = seeks; if (!others.length) lobby.append(h('div', { class: 'empty' }, 'No open challenges right now.')); for (const s of others) lobby.append(h('div', null, h('a', { class: 'ulink', href: '#/u/' + s.user }, s.user), h('span', { class: 'muted' }, `(${s.rating})`), h('span', { class: 'chip' }, CAT_ICON[s.cat] + ' ' + label(s.tc.initial, s.tc.inc)), h('span', { class: 'chip' }, s.rated ? 'Rated' : 'Casual'), h('span', { class: 'spacer' }), s.userId === state.user?.id ? h('button', { class: 'btn small', onclick: () => sendWs({ t: 'cancel_seek' }) }, 'Withdraw') : h('button', { class: 'btn small primary', onclick: () => { if (need()) sendWs({ t: 'accept_seek', id: s.id }); } }, 'Accept'))); };
+  const drawLobby = (seeks) => { clear(lobby); const others = seeks; if (!others.length) lobby.append(h('div', { class: 'empty' }, 'No open challenges right now.')); for (const s of others) lobby.append(h('div', null, h('a', { class: 'ulink', href: '#/u/' + s.user }, s.user), h('span', { class: 'muted' }, `(${s.rating})`), h('span', { class: 'chip' }, CAT_ICON[s.cat] + ' ' + label(s.tc.initial, s.tc.inc)), h('span', { class: 'chip' }, s.v === 'chess960' ? '🎲 960' : s.rated ? 'Rated' : 'Casual'), h('span', { class: 'spacer' }), s.userId === state.user?.id ? h('button', { class: 'btn small', onclick: () => sendWs({ t: 'cancel_seek' }) }, 'Withdraw') : h('button', { class: 'btn small primary', onclick: () => { if (need()) sendWs({ t: 'accept_seek', id: s.id }); } }, 'Accept'))); };
   unsubs.push(on('ws:seeks', (m) => drawLobby(m.seeks))); drawLobby([]);
   const start = () => sendWs({ t: 'lobby' }); start(); unsubs.push(on('ws:open', start));
   // resume
   const resume = h('div');
   if (state.user) get('/api/games/mine/active').then(({ games }) => { for (const g of games) resume.append(h('a', { class: 'card hover resume', href: '#/game/' + g.id }, h('strong', null, '▶ Resume your game'), ` ${g.white} vs ${g.black}`)); }).catch(() => {});
-  root.append(h('h1', null, 'Play'), resume, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('p', { class: 'muted', style: { margin: 0 } }, 'Real-time games against real people. Free, always.'), ratedBox), status, grid,
+  root.append(h('h1', null, 'Play'), resume, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('p', { class: 'muted', style: { margin: 0 } }, 'Real-time games against real people. Free, always.'), h('div', null, modeBox, ratedBox)), modeNote, status, grid,
     h('div', { class: 'grid-2', style: { marginTop: '16px' } }, custom, challenge),
     h('div', { class: 'grid-2', style: { marginTop: '16px' } },
       h('div', { class: 'card' }, h('h3', null, '🤖 Play the computer'), h('p', { class: 'muted' }, 'Six strength levels, hints, takebacks and unlimited games — no account needed.'), h('a', { class: 'btn primary', href: '#/play/computer' }, 'Play vs computer')),

@@ -35,7 +35,7 @@ export default async function analysis(root, ctx) {
   const side = h('div', { class: 'side-panel' }, headEl, h('div', { class: 'card' }, tb, tabEls.summary, tabEls.moves, navBtns), liveEl, importCard);
   root.append(h('h1', null, 'Game analysis'), h('div', { class: 'game-layout analysis-layout' }, h('div', { class: 'board-col fill' }, topStrip, h('div', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'stretch', gap: '8px' } }, h('div', { class: 'evalwrap' }, evalBar), h('div', { style: { flex: 1, minWidth: 0 } }, host)), botStrip, h('div', { class: 'card', style: { marginTop: '12px' } }, h('p', { class: 'panel-title' }, 'Evaluation graph'), graph, progress)), side));
   tabEls.moves.hidden = true;
-  board = new Board(host, { set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: 'both', legalTargets: (sq) => { const g = new Chess(fenAt(ply)); return [...new Set(g.moves({ square: sq, verbose: true }).map((m) => m.to))]; }, onMove: userMove });
+  board = new Board(host, { set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: 'both', legalTargets: (sq) => { const g = new Chess(fenAt(ply)); return g.targets(sq); }, onMove: userMove });
 
   const fenAt = (n) => (G ? G.fens[Math.min(n, G.fens.length - 1)] : START_FEN);
   function setGame(parsed, headers = {}) {

@@ -151,6 +151,22 @@ try {
   r = await A.api('POST', '/api/games/computer', { moves: ['e4', 'e5', 'Ke3'], level: 3, color: 'w', result: '*' }); ok(r.status === 400, 'illegal computer game rejected');
   r = await A.api('POST', '/api/games/computer', { moves: ['e4', 'e5'], level: 3, color: 'w', result: '1-0', reason: 'resignation' }); ok(r.status === 400, 'cannot claim a win by resignation for yourself');
 
+  // --- Chess960 online
+  { const D = A, E = C;
+    for (const X of [D, E]) { const act = await X.api('GET', '/api/games/mine/active'); for (const g of act.games || []) { X.send({ t: 'resign', id: g.id }); } } await sleep(400); await E.connect(); await sleep(200); D.msgs.length = 0; E.msgs.length = 0;
+    D.send({ t: 'quick', initial: 300, inc: 0, rated: true, variant: 'chess960' }); E.send({ t: 'quick', initial: 300, inc: 0, rated: true, variant: 'chess960' });
+    const gd = await D.wait((m) => m.t === 'game' && m.game?.id); const gid = gd.game.id; const gm = gd.game;
+    const { Chess } = await import('../shared/chess.js'); const cc = new Chess(gm.startFen);
+    ok(cc.c960 && gm.rated === false, '960: quick match makes an unrated Chess960 game: ' + gm.startFen);
+    const mover = gm.white.name === 'alice' ? D : E, other = mover === D ? E : D; const uci = cc.uciOf(cc.legalMoves()[0]);
+    other.msgs.length = 0; mover.send({ t: 'move', id: gid, uci });
+    const mm = await other.wait((m) => m.t === 'move' && m.id === gid, 4000).catch(() => null);
+    ok(!!mm, '960: server accepts a move in the shuffled position');
+    D.send({ t: 'resign', id: gid }); await sleep(400); D.msgs.length = 0; E.msgs.length = 0;
+    D.send({ t: 'quick', initial: 300, inc: 0, rated: false }); E.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'chess960' }); await sleep(2500);
+    ok(!D.msgs.some((m) => m.t === 'game'), '960 seeks never pair with standard seeks');
+    D.send({ t: 'cancel_seek' }); E.send({ t: 'cancel_seek' }); await sleep(300); }
+
   // --- tournaments
   const soon = Date.now() + 2500;
   r = await A.api('POST', '/api/tournaments', { name: 'Test Swiss', kind: 'swiss', initial: 60, inc: 0, rounds: 1, startTs: soon }); ok(r.status === 200, 'swiss tournament created'); const tid = r.id;

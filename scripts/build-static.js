@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const P = (...a) => path.join(ROOT, ...a);
 const FILES = {
-  'shared/chess.js': 'shared/chess.js', 'shared/engine.js': 'shared/engine.js', 'shared/openings.js': 'shared/openings.js', 'shared/pgn.js': 'shared/pgn.js', 'data/lessons.js': 'data/lessons.js',
+  'shared/chess.js': 'shared/chess.js', 'shared/modes.js': 'shared/modes.js', 'shared/engine.js': 'shared/engine.js', 'shared/openings.js': 'shared/openings.js', 'shared/pgn.js': 'shared/pgn.js', 'data/lessons.js': 'data/lessons.js',
   'js/util.js': 'public/js/util.js', 'js/streak.js': 'public/js/streak.js', 'js/personas.js': 'public/js/personas.js', 'js/coach.js': 'public/js/coach.js', 'js/coach-lines.js': 'public/js/coach-lines.js', 'shared/coachcore.js': 'shared/coachcore.js', 'js/update-check.js': 'public/js/update-check.js', 'js/shortcuts.js': 'public/js/shortcuts.js', 'js/board.js': 'public/js/board.js', 'js/pieces.js': 'public/js/pieces.js', 'js/sound.js': 'public/js/sound.js', 'js/learn-common.js': 'public/js/learn-common.js', 'js/game-ui.js': 'public/js/game-ui.js',
   'js/engine-client.js': 'public/js/engine-client.js', 'js/api.js': 'public/js/api.js', 'js/engine-worker.js': 'public/js/engine-worker.js',
   'js/pages/computer.js': 'public/js/pages/computer.js', 'js/pages/editor.js': 'public/js/pages/editor.js', 'js/pages/support.js': 'public/js/pages/support.js', 'js/pages/about.js': 'public/js/pages/about.js', 'js/pages/botmatch.js': 'public/js/pages/botmatch.js', 'js/pages/puzzles.js': 'public/js/pages/puzzles.js', 'js/pages/learn.js': 'public/js/pages/learn.js', 'js/pages/openings.js': 'public/js/pages/openings.js', 'js/pages/analysis.js': 'public/js/pages/analysis.js',
@@ -31,7 +31,7 @@ function patch(id, s) {
   if (id === 'js/pages/analysis.js') { const a = 'state.user && G.headers.Black === state.user.username'; if (!s.includes(a)) throw new Error('analysis patch failed'); s = s.replace(a, 'G.headers.Black === window.__rkName()'); }
   if (id === 'js/pages/computer.js') {
     const rep = (a, c) => { if (!s.includes(a)) throw new Error('computer resume patch failed: ' + a.slice(0, 40)); s = s.replace(a, c); };
-    rep('const chess = new Chess(START_FEN);', 'const chess = new Chess(START_FEN); if (o.resume) for (const m of o.resume.moves) chess.move(m);');
+    rep('const chess = new Chess(o.startFen);', 'const chess = new Chess(o.startFen); if (o.resume) for (const m of o.resume.moves) chess.move(m);');
     rep('clocks = [o.initial * 1000, o.initial * 1000]', 'clocks = o.resume ? o.resume.clocks : [o.initial * 1000, o.initial * 1000]');
     rep('soundForMove(mv, chess.inCheck()); hintArrow', 'soundForMove(mv, chess.inCheck()); window.__rkSaveCpu(o, chess.history(), clocks); hintArrow');
     rep("if (over) return; over = { result, reason };", "if (over) return; over = { result, reason }; window.__rkClearCpu();");

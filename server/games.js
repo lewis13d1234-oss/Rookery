@@ -1,6 +1,9 @@
 // Server-authoritative live games: clocks, move validation, draws, resign, rematch, spectators, matchmaking, chat.
 import crypto from 'node:crypto';
 import { Chess, START_FEN } from '../shared/chess.js';
+import { chess960Fen } from '../shared/modes.js';
+const varOf = (m) => (m && m.variant === 'chess960' ? 'chess960' : '');
+const fenOf = (v) => (v === 'chess960' ? chess960Fen() : START_FEN);
 import { q, tx } from './db.js';
 import { send, sendUser, socketsOf, isOnline } from './hub.js';
 import { categoryFor, getRating, rateGame, recordUnrated, checkGameAchievements, nameOf } from './core.js';
@@ -270,7 +273,7 @@ function actionRematch(g, uid, accept) {
   emit(g, { t: 'rematch', id: g.id, rematch: g.rematch });
   if (g.rematch.w && g.rematch.b) {
     if (activeGameOf(g.white.id, g.id) || activeGameOf(g.black.id, g.id)) throw new Error('A player already has a game in progress');
-    const ng = createGame({ white: g.black, black: g.white, tc: g.tc, rated: g.rated, private: g.private });
+    const ng = createGame({ white: g.black, black: g.white, tc: g.tc, rated: g.rated, private: g.private, startFen: fenOf(g.chess.c960 ? 'chess960' : '') });
     g.rematch = { w: false, b: false };
     emit(g, { t: 'rematch_game', id: g.id, newId: ng.id });
   }
@@ -288,16 +291,16 @@ function dropSeeksOf(uid) {
   for (const [id, s] of seeks) if (s.userId === uid) { seeks.delete(id); changed = true; }
   if (changed) broadcastSeeks();
 }
-export const publicSeeks = () => [...seeks.values()].filter((s) => !s.auto).map((s) => ({ id: s.id, user: s.name, userId: s.userId, rating: s.rating, tc: s.tc, rated: s.rated, color: s.color, cat: s.cat }));
+export const publicSeeks = () => [...seeks.values()].filter((s) => !s.auto).map((s) => ({ id: s.id, user: s.name, userId: s.userId, rating: s.rating, tc: s.tc, rated: s.rated, color: s.color, cat: s.cat, v: s.v || '' }));
 const lobbyListeners = new Set();
 export function clearSeeks() { const n = seeks.size; seeks.clear(); broadcastSeeks(); return n; }
 export function broadcastSeeks() { const m = { t: 'seeks', seeks: publicSeeks() }; for (const ws of lobbyListeners) send(ws, m); }
 
-function pairUp(a, b, tc, rated, colorPref) {
+function pairUp(a, b, tc, rated, colorPref, v = '') {
   let wh = a, bl = b;
   if (colorPref === 'w') { wh = a; bl = b; } else if (colorPref === 'b') { wh = b; bl = a; } else if (Math.random() < 0.5) { wh = b; bl = a; }
   dropSeeksOf(a.userId); dropSeeksOf(b.userId);
-  return createGame({ white: { id: wh.userId, name: wh.name }, black: { id: bl.userId, name: bl.name }, tc, rated });
+  return createGame({ white: { id: wh.userId, name: wh.name }, black: { id: bl.userId, name: bl.name }, tc, rated: v ? false : rated, startFen: fenOf(v) });
 }
 
 function blocked(a, b) { return !!q.get('SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)', a, b, b, a); }
@@ -309,11 +312,11 @@ export function runMatchmaking() {
     const a = autos[i]; if (!seeks.has(a.id)) continue;
     for (let j = i + 1; j < autos.length; j++) {
       const b = autos[j]; if (!seeks.has(b.id) || a.userId === b.userId) continue;
-      if (a.cat !== b.cat || a.tc.initial !== b.tc.initial || a.tc.inc !== b.tc.inc || a.rated !== b.rated) continue;
+      if (a.cat !== b.cat || a.tc.initial !== b.tc.initial || a.tc.inc !== b.tc.inc || a.rated !== b.rated || (a.v || '') !== (b.v || '')) continue;
       const window = 100 + Math.floor((Math.min(now - a.created, now - b.created)) / 1000) * 25;
       if (Math.abs(a.rating - b.rating) > window) continue;
       if (blocked(a.userId, b.userId)) continue;
-      pairUp(a, b, a.tc, a.rated, 'random'); break;
+      pairUp(a, b, a.tc, a.rated, 'random', a.v); break;
     }
   }
   for (const [id, c] of challenges) if (c.expires < now) { challenges.delete(id); sendUser(c.from, { t: 'challenge_expired', id }); }
@@ -369,7 +372,7 @@ export function handle(ws, m) {
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
       dropSeeksOf(uid);
       const cat = categoryFor(tc.initial, tc.inc);
-      const s = { id: rid(4), userId: uid, name: ws.user.username, rating: Math.round(getRating(uid, cat).rating), tc, cat, rated: !!m.rated, color: ['w', 'b'].includes(m.color) ? m.color : 'random', auto: m.t === 'quick', created: Date.now() };
+      const s = { id: rid(4), userId: uid, name: ws.user.username, rating: Math.round(getRating(uid, cat).rating), tc, cat, rated: !!m.rated && !varOf(m), v: varOf(m), color: ['w', 'b'].includes(m.color) ? m.color : 'random', auto: m.t === 'quick', created: Date.now() };
       seeks.set(s.id, s);
       send(ws, { t: 'seek_ok', id: s.id, auto: s.auto });
       broadcastSeeks();
@@ -384,7 +387,7 @@ export function handle(ws, m) {
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
       if (blocked(uid, s.userId)) throw new Error('You cannot play this user');
       const me = { userId: uid, name: ws.user.username };
-      pairUp(s, me, s.tc, s.rated, s.color);
+      pairUp(s, me, s.tc, s.rated, s.color, s.v);
       return;
     }
     case 'challenge': {
@@ -394,9 +397,9 @@ export function handle(ws, m) {
       if (!target || target.id === uid) throw new Error('Choose another player to challenge');
       if (blocked(uid, target.id)) throw new Error('You cannot challenge this user');
       if (!isOnline(target.id)) throw new Error(`${target.username} is offline — create an invite link instead`);
-      const c = { id: rid(4), from: uid, fromName: ws.user.username, to: target.id, tc, rated: !!m.rated, color: ['w', 'b'].includes(m.color) ? m.color : 'random', expires: Date.now() + 5 * 60_000 };
+      const c = { id: rid(4), from: uid, fromName: ws.user.username, to: target.id, tc, rated: !!m.rated && !varOf(m), v: varOf(m), color: ['w', 'b'].includes(m.color) ? m.color : 'random', expires: Date.now() + 5 * 60_000 };
       challenges.set(c.id, c);
-      sendUser(target.id, { t: 'challenge', id: c.id, from: c.fromName, tc, rated: c.rated, color: c.color });
+      sendUser(target.id, { t: 'challenge', id: c.id, from: c.fromName, tc, rated: c.rated, color: c.color, v: c.v });
       return send(ws, { t: 'challenge_sent', id: c.id, to: target.username });
     }
     case 'challenge_accept': {
@@ -404,7 +407,7 @@ export function handle(ws, m) {
       const c = challenges.get(m.id); if (!c || c.to !== uid) throw new Error('Challenge expired');
       if (activeGameOf(uid) || activeGameOf(c.from)) throw new Error('A player already has a game in progress');
       challenges.delete(c.id);
-      pairUp({ userId: c.from, name: c.fromName }, { userId: uid, name: ws.user.username }, c.tc, c.rated, c.color);
+      pairUp({ userId: c.from, name: c.fromName }, { userId: uid, name: ws.user.username }, c.tc, c.rated, c.color, c.v);
       return;
     }
     case 'challenge_decline': { const c = challenges.get(m.id); if (c && c.to === uid) { challenges.delete(c.id); sendUser(c.from, { t: 'challenge_declined', id: c.id, by: ws.user.username }); } return; }
@@ -414,7 +417,7 @@ export function handle(ws, m) {
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
       const me = { id: uid, name: ws.user.username }, open = { id: null, name: 'Waiting for opponent…' };
       const col = ['w', 'b'].includes(m.color) ? m.color : Math.random() < 0.5 ? 'w' : 'b';
-      const g = createGame({ white: col === 'w' ? me : open, black: col === 'w' ? open : me, tc, rated: !!m.rated, private: true, status: 'waiting' });
+      const g = createGame({ white: col === 'w' ? me : open, black: col === 'w' ? open : me, tc, rated: !!m.rated && !varOf(m), private: true, status: 'waiting', startFen: fenOf(varOf(m)) });
       return send(ws, { t: 'invite_created', id: g.id, code: g.inviteCode });
     }
     case 'join': {
