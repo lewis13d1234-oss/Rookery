@@ -3,7 +3,7 @@ import { h } from '../util.js';
 
 export default async function about(root) {
   let server = false, email = 'rookerysupport@gmail.com';
-  try { const r = await fetch('/api/config', { cache: 'no-store' }); if (r.ok) { const c = await r.json(); server = true; if (c.support) email = c.support; } } catch (e) { /* standalone edition */ }
+  try { if (window.__rkStatic) throw 0; const r = await fetch('/api/config', { cache: 'no-store' }); if (r.ok) { const c = await r.json(); server = true; if (c.support) email = c.support; } } catch (e) { /* standalone edition */ }
   const sec = (title, ...body) => h('section', { class: 'card about-sec' }, h('h2', null, title), ...body.map((t) => h('p', null, t)));
   const contact = h('section', { class: 'card about-sec' }, h('h2', null, 'Contact'), h('p', null, h('span', null, 'Questions, problems or ideas? Email us:'), ' ', h('a', { href: 'mailto:' + email }, email), ' ', h('a', { href: '#/support' }, 'Support')));
   root.append(h('div', { class: 'page about-page' },

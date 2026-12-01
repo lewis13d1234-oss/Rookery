@@ -1,4 +1,5 @@
 import { Chess, START_FEN } from '../shared/chess.js';
+import { variantPick } from '../shared/variants.js';
 import { chess960Back, chess960Fen, modeFen, MODES } from '../shared/modes.js';
 let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : (fail++, console.log('FAIL', n)); };
 ok(chess960Back(518) === 'rnbqkbnr', 'n518 is the normal start');
@@ -31,4 +32,16 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
   for (let i = 0; i < 120 && !c.status().over; i++) { const l = c.legalMoves(); const mv = l[Math.floor(rnd() * l.length)]; const fenB = c.fen(); c.make(mv); const fenA = c.fen(); c.unmake(); if (c.fen() !== fenB) { ok(false, 'unmake ' + fenB); break; } c.make(mv); hist.push(fenA); }
   const re = new Chess(c.startFen); let good = true; for (const u of c.historyUci()) if (!re.move(u)) { good = false; break; } ok(good && re.fen() === c.fen(), 'replay by uci t' + t);
   const re2 = new Chess(c.fen()); ok(re2.fen() === c.fen() && re2.perft(2) === c.perft(2), 'fen roundtrip t' + t); }
+// King of the Hill / Three-check
+{ const k = new Chess(); k.variant = 'koth'; for (const m of ['e3', 'e6', 'Ke2', 'Ke7', 'Kd3', 'Kd6']) k.move(m);
+  ok(!k.status().over, 'koth: not over before the hill'); ok(variantPick(k, 'a2a3') === 'd3d4', 'koth: computer takes the winning king move');
+  k.move('Kd4'); ok(k.status().over && k.status().result === '1-0' && k.status().reason === 'hill', 'koth: king on d4 wins'); k.undo(); ok(!k.status().over, 'koth: undo clears the win');
+  const plain = new Chess(); for (const m of ['e3', 'e6', 'Ke2', 'Ke7', 'Kd3', 'Kd6', 'Kd4']) plain.move(m); ok(!plain.status().over, 'standard chess: same moves do not end the game');
+  { const gd = new Chess('8/8/4k3/8/8/8/7P/R3K3 w - - 0 1'); gd.variant = 'koth'; const pick = variantPick(gd, 'h2h3'); gd.move(pick); let lose = false; for (const r of gd.legalMoves()) { gd.make(r); if ([0x33, 0x34, 0x43, 0x44].includes(gd.kings[1])) lose = true; gd.unmake(); } ok(pick !== 'h2h3' && !lose, 'koth: computer stops the opponent king reaching the hill (' + pick + ')'); }
+  const t = new Chess(); t.variant = '3check'; for (const m of ['e4', 'f5', 'Qh5+', 'g6', 'Qxg6+', 'hxg6']) t.move(m);
+  ok(t.checks[0] === 2 && t.checks[1] === 0, '3check: counts checks ' + t.checks); t.undo(); t.undo(); ok(t.checks[0] === 1, '3check: undo restores the count ' + t.checks);
+  const w = new Chess('rnbqkbnr/ppppp1pp/8/5p2/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'); w.variant = '3check'; w.checks = [2, 0];
+  ok(variantPick(w, 'a2a3') === 'd1h5', '3check: computer plays the third check'); w.move('Qh5+');
+  ok(w.status().over && w.status().result === '1-0' && w.status().reason === 'threecheck', '3check: third check wins ' + JSON.stringify(w.status()));
+  const rp = Chess.replay(['e3', 'e6', 'Ke2', 'Ke7', 'Kd3', 'Kd6', 'Kd4'], undefined, 'koth'); ok(rp.status().over, 'koth: replay with variant ends the game'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

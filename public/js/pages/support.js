@@ -13,7 +13,7 @@ const FAQ = [
 
 export default async function support(root) {
   let email = SUPPORT_EMAIL;
-  try { const r = await fetch('/api/config', { cache: 'no-store' }); if (r.ok) { const c = await r.json(); if (c.support) email = c.support; } } catch (e) { /* standalone edition: use the default */ }
+  try { if (window.__rkStatic) throw 0; const r = await fetch('/api/config', { cache: 'no-store' }); if (r.ok) { const c = await r.json(); if (c.support) email = c.support; } } catch (e) { /* standalone edition: use the default */ }
   const mail = (subject) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
   const copy = async () => { try { await navigator.clipboard.writeText(email); toast('Email copied', 'ok'); } catch (e) { toast(email); } };
   root.append(h('div', { class: 'page support-page' },

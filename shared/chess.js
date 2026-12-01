@@ -51,12 +51,14 @@ const zEpLo = new Int32Array(8), zEpHi = new Int32Array(8);
 for (let i = 0; i < 8; i++) { zEpLo[i] = rnd(); zEpHi[i] = rnd(); }
 
 const MAXPLY = 2048;
+const HILL = new Set([0x33, 0x34, 0x43, 0x44]); // d4 e4 d5 e5 on the 0x88 board
 
 export class Chess {
   constructor(fen = START_FEN) {
     this.b = new Int8Array(128);
     this.kings = [4, 116];
     this.cm = new Int8Array(128).fill(15); this.rk = [[7, 0], [119, 112]]; this.c960 = false;
+    this.variant = null; this.checks = [0, 0]; this.chkStack = [];
     this.sM = new Int32Array(MAXPLY); this.sCap = new Int8Array(MAXPLY);
     this.sCast = new Int8Array(MAXPLY); this.sEp = new Int16Array(MAXPLY);
     this.sHalf = new Int16Array(MAXPLY); this.sLo = new Int32Array(MAXPLY); this.sHi = new Int32Array(MAXPLY);
@@ -135,7 +137,7 @@ export class Chess {
     this.half = parts[4] !== undefined ? Math.max(0, parseInt(parts[4], 10) || 0) : 0;
     this.full = parts[5] !== undefined ? Math.max(1, parseInt(parts[5], 10) || 1) : 1;
     this.startFull = this.full; this.startTurn = this.turn;
-    this.ply = 0; this.sans = [];
+    this.ply = 0; this.sans = []; this.checks = [0, 0]; this.chkStack = [];
     // the side that is NOT to move must not be in check
     if (this.isAttacked(kings[this.turn ^ 1], this.turn)) throw new Error('Invalid FEN: opponent king in check');
     this.startFen = null;
@@ -549,12 +551,14 @@ export class Chess {
     const desc = this.describe(m, san);
     this.make(m);
     this.sans[this.ply - 1] = san;
+    if (this.variant === '3check') { this.chkStack[this.ply - 1] = [this.checks[0], this.checks[1]]; if (this.inCheck()) this.checks[this.turn ^ 1]++; }
     return desc;
   }
 
   undo() {
     if (this.ply === 0) return null;
     const san = this.sans[this.ply - 1];
+    if (this.variant === '3check' && this.chkStack[this.ply - 1]) this.checks = this.chkStack[this.ply - 1];
     this.unmake();
     this.sans.length = this.ply;
     return san;
@@ -616,12 +620,24 @@ export class Chess {
   isFiftyMoves() { return this.half >= 100; }
 
   /** Automatic game end per FIDE (checkmate, stalemate, dead position, fivefold, 75-move) */
+  /** King of the Hill / Three-check results, or null. Only meaningful when `variant` is set. */
+  variantResult() {
+    if (this.variant === 'koth') {
+      for (const c of [this.turn ^ 1, this.turn]) if (HILL.has(this.kings[c])) return { over: true, result: c ? '0-1' : '1-0', reason: 'hill' };
+    } else if (this.variant === '3check') {
+      if (this.checks[0] >= 3) return { over: true, result: '1-0', reason: 'threecheck' };
+      if (this.checks[1] >= 3) return { over: true, result: '0-1', reason: 'threecheck' };
+    }
+    return null;
+  }
+
   status() {
+    const vr = this.variantResult(); if (vr) return vr;
     if (!this.hasLegalMove()) {
       if (this.inCheck()) return { over: true, result: this.turn ? '1-0' : '0-1', reason: 'checkmate' };
       return { over: true, result: '1/2-1/2', reason: 'stalemate' };
     }
-    if (this.isInsufficientMaterial()) return { over: true, result: '1/2-1/2', reason: 'insufficient' };
+    if (!this.variant && this.isInsufficientMaterial()) return { over: true, result: '1/2-1/2', reason: 'insufficient' };
     if (this.isFivefold()) return { over: true, result: '1/2-1/2', reason: 'fivefold' };
     if (this.half >= 150) return { over: true, result: '1/2-1/2', reason: 'seventyfive' };
     return { over: false, result: '*', reason: null };
@@ -638,8 +654,8 @@ export class Chess {
   isDraw() { const s = this.status(); return s.over && s.result === '1/2-1/2'; }
 
   /** FEN after replaying a list of SAN moves from a start FEN; throws on illegal move */
-  static replay(sans, fen = START_FEN) {
-    const g = new Chess(fen);
+  static replay(sans, fen = START_FEN, variant = null) {
+    const g = new Chess(fen); g.variant = variant;
     for (const s of sans) if (!g.move(s)) throw new Error('Illegal move: ' + s);
     return g;
   }

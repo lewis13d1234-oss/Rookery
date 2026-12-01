@@ -1,6 +1,6 @@
 # Rookery
 
-A completely free chess platform: live online play, computer opponents, Chess960 and odds games, puzzles, lessons, openings, game analysis, tournaments, clubs and friends. No ads, no premium tier, no locked features.
+A completely free chess platform: live online play, computer opponents, Chess960, King of the Hill, Three-check and odds games, puzzles, lessons, openings, game analysis, tournaments, clubs and friends. No ads, no premium tier, no locked features.
 
 Rookery is a working application with a real backend and a real database. This README says plainly what is built and what is not.
 

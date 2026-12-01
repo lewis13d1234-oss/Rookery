@@ -222,7 +222,8 @@ route('POST', '/api/games/computer', { auth: 'user', rl: ['aigame', 60, 3600_000
   active(user);
   const sans = Array.isArray(body.moves) ? body.moves.slice(0, 600).map(String) : null; if (!sans?.length) throw bad('No moves');
   const startFen = typeof body.fen === 'string' ? body.fen : START_FEN;
-  let c; try { c = Chess.replay(sans, startFen); } catch { throw bad('Game contains an illegal move'); }
+  const variant = ['koth', '3check'].includes(body.variant) ? body.variant : null;
+  let c; try { c = Chess.replay(sans, startFen, variant); } catch { throw bad('Game contains an illegal move'); }
   const level = vInt(body.level, { min: 1, max: 6, field: 'Level' }); const color = body.color === 'b' ? 'b' : 'w';
   const st = c.status(); let result = ['1-0', '0-1', '1/2-1/2'].includes(body.result) ? body.result : '*'; let reason = String(body.reason || '').slice(0, 30);
   if (st.over) { result = st.result; reason = st.reason; } else if (result === '1-0' || result === '0-1') { if (!['resignation', 'timeout'].includes(reason)) throw bad('Result does not match the position'); const loser = result === '1-0' ? 'b' : 'w'; if (loser !== color) throw bad('Only the human player can resign or lose on time'); }

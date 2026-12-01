@@ -1,3 +1,4 @@
+window.__rkStatic = true; // lets shared pages skip server-only requests
 import { h, $, clear, spinner, errorBox } from './util.js';
 import { state, loadPrefs, applyPrefs, setPrefs, on } from './api.js';
 import { initProfiles, activeProfile, asUser } from './profiles.js';
