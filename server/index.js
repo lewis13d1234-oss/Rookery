@@ -8,10 +8,10 @@ import * as S from './security.js';
 import * as hub from './hub.js';
 import * as G from './games.js';
 import './tournaments.js';
-import { routes, applyFilter } from './api.js';
+import { routes, applyFilter, applyModes } from './api.js';
 
 init((m) => console.log(m));
-applyFilter();
+applyFilter(); applyModes();
 G.restoreActive();
 
 const PORT = Number(process.env.PORT) || 3000;

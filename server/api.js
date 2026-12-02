@@ -49,6 +49,7 @@ function fullUser(u) {
 
 // ---------------------------------------------------------------- config
 const setting = (k, d = '') => q.get('SELECT value FROM settings WHERE key=?', k)?.value ?? d;
+export const applyModes = () => G.setModesOff(setting('modesOff', ''));
 export const applyFilter = () => { try { S.configureFilter({ swears: setting('swears', 'off') === 'on', words: setting('badwords', '') }); } catch { /* table not ready yet; applied again after start-up */ } };
 const setSetting = (k, v) => q.run('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', k, String(v));
 // Build id = hash of everything the browser loads, so it changes only when the site really changes (not on every restart).
@@ -541,7 +542,7 @@ const needOwner = (u) => { if (!isOwner(u)) throw new HttpError(403, 'Owner only
 const liveGame = (id) => { const g = G.live.get(String(id)); if (!g || g.status !== 'active') throw new HttpError(404, 'That game is not in progress'); return g; };
 route('GET', '/api/owner/info', { auth: 'user' }, ({ user }) => {
   needOwner(user);
-  return { build: BUILD, categories: core.ALL_CATS, achievements: q.all('SELECT id, name FROM achievements ORDER BY id'), games: [...G.live.values()].filter((g) => g.status === 'active').map((g) => ({ id: g.id, white: g.white.name, black: g.black.name, tc: g.tc, cat: g.cat, plies: g.ply, rated: !!g.rated, private: !!g.private, spectators: g.spectators.size })) };
+  return { build: BUILD, categories: core.ALL_CATS, achievements: q.all('SELECT id, name FROM achievements ORDER BY id'), games: [...G.live.values()].filter((g) => g.status === 'active').map((g) => ({ id: g.id, white: g.white.name, black: g.black.name, tc: g.tc, cat: g.cat, plies: g.ply, rated: !!g.rated, private: !!g.private, mode: g.variant || (g.chess.c960 ? 'chess960' : ''), spectators: g.spectators.size })) };
 });
 route('POST', '/api/owner/games/:id/result', { auth: 'user' }, ({ user, params, body }) => {
   needOwner(user); const g = liveGame(params.id); if (!['1-0', '0-1', '1/2-1/2'].includes(body.result)) throw bad('Invalid result');
@@ -564,14 +565,26 @@ route('POST', '/api/owner/users/:name/kick', { auth: 'user' }, ({ user, params }
   needOwner(user); const t = userByName(params.name); if (t.id === user.id) throw bad('Not yourself'); q.run('DELETE FROM sessions WHERE user_id=?', t.id);
   let n = 0; for (const ws of hub.all) if (ws.user && ws.user.id === t.id) { try { ws.close(4000, 'signed out by the owner'); } catch {} n++; } audit(user, 'owner:kick', t.username); return { ok: true, connections: n };
 });
+const MODE_IDS = ['chess960', 'koth', '3check', 'anti'];
+function modesToday(since) {
+  const out = {}; for (const r of q.all("SELECT variant v, COUNT(*) n FROM games WHERE variant IS NOT NULL AND created_at>? GROUP BY variant", since)) out[r.v] = r.n;
+  out.chess960 = q.get("SELECT COUNT(*) n FROM games WHERE ai_level IS NULL AND variant IS NULL AND created_at>? AND start_fen NOT LIKE 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR %'", since).n;
+  return out;
+}
+route('POST', '/api/owner/mail-test', { auth: 'user' }, async ({ user }) => {
+  needOwner(user); const to = setting('supportEmail', 'rookerysupport@gmail.com');
+  const sent = await sendMail(to, 'Rookery test email', 'This is a test email from your Rookery owner panel. If you can read it, password-reset and notification emails are being delivered.');
+  audit(user, 'owner:mail-test', '', `${mailMode()} ${sent ? 'sent' : 'not sent'}`); return { mode: mailMode(), sent, to };
+});
 route('GET', '/api/owner/stats', { auth: 'user' }, ({ user }) => {
   needOwner(user); const c = (sql, ...a) => q.get(sql, ...a).n; const day = nowMs() - 864e5; let dbSize = 0; try { dbSize = fs.statSync(DB_PATH).size; } catch {}
-  return { build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signupsOpen: setting('signups', 'open') === 'open', swears: setting('swears', 'off') === 'on', badwords: setting('badwords', '') };
+  return { build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signupsOpen: setting('signups', 'open') === 'open', swears: setting('swears', 'off') === 'on', badwords: setting('badwords', ''), mail: mailMode(), modesOff: setting('modesOff', '').split(',').filter(Boolean), modesToday: modesToday(day) };
 });
 route('POST', '/api/owner/settings', { auth: 'user' }, ({ user, body }) => {
   needOwner(user);
   if (typeof body.pinned === 'string') { const t = body.pinned.trim() ? vText(body.pinned, { min: 1, max: 200, field: 'Pinned message' }) : ''; setSetting('pinned', t); audit(user, 'owner:pinned', '', t || '(cleared)'); }
   if (typeof body.supportEmail === 'string') { const m = S.vEmail(body.supportEmail.trim()) || 'rookerysupport@gmail.com'; setSetting('supportEmail', m); audit(user, 'owner:support-email', '', m); }
+  if (Array.isArray(body.modesOff)) { const list = [...new Set(body.modesOff.filter((v) => MODE_IDS.includes(v)))]; setSetting('modesOff', list.join(',')); applyModes(); audit(user, 'owner:modes-off', '', list.join(',') || '(all on)'); }
   if (typeof body.swears === 'boolean') { setSetting('swears', body.swears ? 'on' : 'off'); audit(user, 'owner:swear-filter', '', body.swears ? 'on' : 'off'); }
   if (typeof body.badwords === 'string') { setSetting('badwords', body.badwords.slice(0, 2000)); audit(user, 'owner:badwords', '', 'updated'); }
   applyFilter();

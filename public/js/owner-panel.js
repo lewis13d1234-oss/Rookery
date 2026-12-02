@@ -9,6 +9,8 @@ const remember = (o) => { try { localStorage.setItem(KEY, o ? 'open' : 'min'); }
 const sec = (title, openByDefault, ...kids) => { const d = h('details', { class: 'op-sec' }, h('summary', null, title), ...kids); d.open = (() => { try { const v = localStorage.getItem('rk_op_' + title); return v == null ? openByDefault : v === '1'; } catch { return openByDefault; } })(); d.addEventListener('toggle', () => { try { localStorage.setItem('rk_op_' + title, d.open ? '1' : '0'); } catch { /* ignore */ } }); return d; };
 const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 90 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
 let lookedUp = '';
+const MODES = [['chess960', '🎲 Chess960'], ['koth', '⛰ King of the Hill'], ['3check', '③ Three-check'], ['anti', '☠ Antichess']];
+const TAG = { chess960: '🎲 960', koth: '⛰ KotH', '3check': '③ 3-check', anti: '☠ Anti' };
 
 async function render() {
   clear(body); if (!open) return;
@@ -37,13 +39,15 @@ async function render() {
           h('button', { class: 'btn small', onclick: run(async () => { await sure('Reset all ratings?', u.username + ' goes back to 1500 in every category.', 'Reset'); return post(`/api/owner/users/${U()}/reset-ratings`); }, 'Ratings reset') }, 'Reset ratings')));
     } catch (e) { card.append(h('span', { class: 'muted' }, e.message)); }
   };
-  const games = info.games.length ? info.games.map((g) => h('div', { class: 'op-game' }, h('div', { class: 'small' }, h('a', { href: '#/game/' + g.id }, `${g.white} v ${g.black}`), ` · ${g.tc} ${g.rated ? 'rated' : 'casual'} · ${g.plies} plies`),
+  const games = info.games.length ? info.games.map((g) => h('div', { class: 'op-game' }, h('div', { class: 'small' }, h('a', { href: '#/game/' + g.id }, `${g.white} v ${g.black}`), ` · ${TAG[g.mode] ? TAG[g.mode] + ' · ' : ''}${g.tc} ${g.rated ? 'rated' : 'casual'} · ${g.plies} plies`),
     h('div', { class: 'row' }, [['1-0', '1-0', 'White wins'], ['0-1', '0-1', 'Black wins'], ['½', '1/2-1/2', 'Draw']].map(([l, r, name]) => h('button', { class: 'btn small', title: 'Force: ' + name, onclick: run(async () => { await sure('Force result: ' + name, `${g.white} v ${g.black} ends now as "adjudicated by the site owner".` + (unrated.checked ? ' Ratings will not change.' : ' Ratings will change as for a normal result.'), 'End game'); return post(`/api/owner/games/${g.id}/result`, { result: r, unrated: unrated.checked }); }, 'Game ended') }, l)),
       h('button', { class: 'btn small danger', onclick: run(async () => { await sure('Abort game', 'No result and no rating change.', 'Abort'); return post(`/api/owner/games/${g.id}/abort`); }, 'Game aborted') }, 'Abort')))) : [h('p', { class: 'muted small' }, 'No games in progress.')];
+  const modeRows = MODES.map(([id, label]) => h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !st.modesOff.includes(id), 'aria-label': label + ' available', onchange: (e) => { const off = new Set(st.modesOff); e.target.checked ? off.delete(id) : off.add(id); run(() => post('/api/owner/settings', { modesOff: [...off] }), 'Game modes saved')(); } }), h('span', null, `${label} `), h('span', { class: 'muted' }, `${st.modesToday[id] || 0} today`)));
   const stat = (k, v) => h('div', { class: 'op-stat' }, h('b', null, String(v)), h('span', null, k));
   body.append(
     h('div', { class: 'op-stats' }, stat('online', st.online), stat('live games', st.liveGames), stat('players', st.users), stat('new today', st.newToday), stat('games today', st.gamesToday), stat('database', st.dbKB + ' KB')),
-    h('p', { class: 'muted small' }, `Version ${st.build} · up ${st.uptimeMin} min · backup ${st.backup.enabled ? (st.backup.error ? 'ERROR' : st.backup.last ? 'saved ' + ago(Date.parse(st.backup.last)) : 'on, waiting') : 'off'}`),
+    h('p', { class: 'muted small' }, `Version ${st.build} · up ${st.uptimeMin} min · backup ${st.backup.enabled ? (st.backup.error ? 'ERROR' : st.backup.last ? 'saved ' + ago(Date.parse(st.backup.last)) : 'on, waiting') : 'off'} · email ${st.mail === 'smtp' ? 'sending' : st.mail === 'webhook' ? 'via webhook' : 'NOT delivered'}`),
+    st.mail === 'outbox' ? h('p', { class: 'small', role: 'alert', style: { color: 'var(--danger, #c0392b)' } }, 'Emails (including password resets) are not being delivered. Add ROOKERY_SMTP_USER and ROOKERY_SMTP_PASS in Render.') : null,
     sec('Games in progress', true, ...games, h('label', { class: 'row small' }, unrated, h('span', null, 'Forced results keep ratings')),
       h('div', { class: 'row' }, h('button', { class: 'btn small danger', onclick: run(async () => { await sure('End ALL games?', 'Every game in progress is aborted with no result.', 'Abort all'); return post('/api/owner/games/abort-all'); }, (r) => `${r.aborted} games aborted`) }, 'Abort all'), h('button', { class: 'btn small', onclick: run(() => post('/api/owner/seeks/clear'), (r) => `${r.cleared} lobby seeks cleared`) }, 'Clear lobby'), h('button', { class: 'btn small ghost', onclick: render }, 'Refresh'))),
     sec('Player', true, h('div', { class: 'row' }, who, h('button', { class: 'btn small', onclick: lookup }, 'Look up')), card,
@@ -57,6 +61,8 @@ async function render() {
       h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: st.signupsOpen, 'aria-label': 'Sign-ups open', onchange: (e) => run(() => post('/api/owner/settings', { signupsOpen: !!e.target.checked }), 'Sign-up setting saved')() }), h('span', null, 'New sign-ups are open')),
       h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: st.swears, 'aria-label': 'Mask swearing', onchange: (e) => run(() => post('/api/owner/settings', { swears: !!e.target.checked }), 'Chat filter saved')() }), h('span', null, 'Also mask common swearing in chat')),
       words, h('button', { class: 'btn small', onclick: run(() => post('/api/owner/settings', { badwords: words.value }), 'Blocked words saved') }, 'Save blocked words'),
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(() => post('/api/owner/mail-test'), (r) => r.sent ? 'Test email sent to ' + r.to : 'Not sent: email delivery is not set up (' + r.mode + ')') }, 'Send test email')),
+      h('strong', { class: 'small' }, 'Online game modes'), ...modeRows,
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(() => post('/api/owner/backup-now'), (r) => r.ok ? 'Backup saved' : 'Backup failed: ' + (r.error || 'see logs')) }, 'Back up now')),
       h('p', { class: 'muted small' }, 'All actions are in the audit log.')));
 }

@@ -8,7 +8,7 @@ import WebSocket from 'ws';
 const PORT = 3200 + Math.floor(Math.random() * 500);
 const DB = path.join(os.tmpdir(), `rk-e2e-${process.pid}.db`);
 const base = `http://127.0.0.1:${PORT}`;
-const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ROOKERY_DB: DB }, stdio: ['ignore', 'pipe', 'inherit'] });
+const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ROOKERY_DB: DB, ROOKERY_ADMIN_USERNAME: 'alice' }, stdio: ['ignore', 'pipe', 'inherit'] });
 let passed = 0, failed = 0;
 const ok = (c, name) => { if (c) { passed++; console.log('PASS', name); } else { failed++; console.log('FAIL', name); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -188,6 +188,16 @@ try {
     ok(!bp.msgs.some((m) => m.t === 'move'), 'anti: a quiet move is refused while a capture is available');
     wp.send({ t: 'move', id: gid, uci: 'f1b5' }); const ok2 = await bp.wait((m) => m.t === 'move' && m.id === gid, 3000).catch(() => null); ok(!!ok2, 'anti: the compulsory capture is accepted');
     wp.send({ t: 'resign', id: gid }); await sleep(300); }
+
+  // --- owner tools: mail status, test email, per-mode switches
+  { let o = await B.api('GET', '/api/owner/stats'); ok(o.status === 403, 'owner stats are closed to other users');
+    o = await A.api('GET', '/api/owner/stats'); ok(o.status === 200 && o.mail === 'outbox' && Array.isArray(o.modesOff) && typeof o.modesToday === 'object', 'owner stats report mail mode and mode counts: ' + o.mail);
+    o = await A.api('POST', '/api/owner/mail-test'); ok(o.status === 200 && o.sent === false && o.mode === 'outbox' && /@/.test(o.to), 'test email reports honestly when delivery is not set up');
+    o = await B.api('POST', '/api/owner/mail-test'); ok(o.status === 403, 'test email is owner-only');
+    o = await A.api('POST', '/api/owner/settings', { modesOff: ['anti', 'nonsense'] }); o = await A.api('GET', '/api/owner/stats'); ok(o.modesOff.length === 1 && o.modesOff[0] === 'anti', 'owner can switch a mode off (unknown ids ignored)');
+    await sleep(300); A.msgs.length = 0; A.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'anti' }); const er = await A.wait((m) => m.t === 'error', 3000).catch(() => null);
+    ok(er && /switched off/.test(er.error), 'a switched-off mode cannot be queued for');
+    await A.api('POST', '/api/owner/settings', { modesOff: [] }); o = await A.api('GET', '/api/owner/stats'); ok(o.modesOff.length === 0, 'mode switched back on'); }
 
   // --- tournaments
   const soon = Date.now() + 2500;

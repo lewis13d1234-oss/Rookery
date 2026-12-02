@@ -4,6 +4,8 @@ import { Chess, START_FEN } from '../shared/chess.js';
 import { chess960Fen } from '../shared/modes.js';
 const VARS = new Set(['chess960', 'koth', '3check', 'anti']);
 const varOf = (m) => (m && VARS.has(m.variant) ? m.variant : '');
+export const modesOff = new Set();
+export const setModesOff = (csv) => { modesOff.clear(); for (const v of String(csv || '').split(',')) if (VARS.has(v)) modesOff.add(v); };
 const rulesOf = (v) => (v === 'koth' || v === '3check' || v === 'anti' ? v : null);
 const fenOf = (v) => (v === 'chess960' ? chess960Fen() : START_FEN);
 import { q, tx } from './db.js';
@@ -372,6 +374,7 @@ export function handle(ws, m) {
     case 'seek': case 'quick': {
       needUser();
       const tc = validTc(m.initial, m.inc); if (!tc) throw new Error('Invalid time control');
+      if (modesOff.has(varOf(m))) throw new Error('That game mode is switched off right now'); 
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
       dropSeeksOf(uid);
       const cat = categoryFor(tc.initial, tc.inc);
@@ -396,6 +399,7 @@ export function handle(ws, m) {
     case 'challenge': {
       needUser();
       const tc = validTc(m.initial, m.inc); if (!tc) throw new Error('Invalid time control');
+      if (modesOff.has(varOf(m))) throw new Error('That game mode is switched off right now'); 
       const target = q.get('SELECT id, username, status FROM users WHERE username=?', String(m.to || ''));
       if (!target || target.id === uid) throw new Error('Choose another player to challenge');
       if (blocked(uid, target.id)) throw new Error('You cannot challenge this user');
@@ -417,6 +421,7 @@ export function handle(ws, m) {
     case 'invite': {
       needUser();
       const tc = validTc(m.initial, m.inc); if (!tc) throw new Error('Invalid time control');
+      if (modesOff.has(varOf(m))) throw new Error('That game mode is switched off right now'); 
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
       const me = { id: uid, name: ws.user.username }, open = { id: null, name: 'Waiting for opponent…' };
       const col = ['w', 'b'].includes(m.color) ? m.color : Math.random() < 0.5 ? 'w' : 'b';
