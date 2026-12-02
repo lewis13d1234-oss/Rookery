@@ -82,7 +82,7 @@ export function initGlobalHandlers(navigate) {
   on('ws:challenge', (m) => {
     play('notify');
     const box = document.createElement('div'); box.className = 'toast info in challenge';
-    const txt = document.createElement('span'); txt.textContent = `${m.from} challenges you to ${m.v === 'chess960' ? 'Chess960' : m.rated ? 'rated' : 'casual'} ${Math.round(m.tc.initial / 60 * 10) / 10}+${m.tc.inc}`;
+    const txt = document.createElement('span'); txt.textContent = `${m.from} challenges you to ${m.v === 'chess960' ? 'Chess960' : m.v === 'koth' ? 'King of the Hill' : m.v === '3check' ? 'Three-check' : m.rated ? 'rated' : 'casual'} ${Math.round(m.tc.initial / 60 * 10) / 10}+${m.tc.inc}`;
     const a = document.createElement('button'); a.className = 'btn small primary'; a.textContent = 'Accept'; a.onclick = () => { sendWs({ t: 'challenge_accept', id: m.id }); box.remove(); };
     const d = document.createElement('button'); d.className = 'btn small'; d.textContent = 'Decline'; d.onclick = () => { sendWs({ t: 'challenge_decline', id: m.id }); box.remove(); };
     box.append(txt, a, d); (document.querySelector('.toasts') || document.body.appendChild(Object.assign(document.createElement('div'), { className: 'toasts' }))).append(box); setTimeout(() => box.remove(), 60000);

@@ -12,9 +12,9 @@ export default async function play(root, ctx) {
   const ratedBox = h('div', { class: 'seg' });
   const setRated = (v) => { rated = v; [...ratedBox.children].forEach((b, i) => b.classList.toggle('active', (i === 0) === v)); };
   ratedBox.append(h('button', { onclick: () => setRated(true) }, 'Rated'), h('button', { onclick: () => setRated(false) }, 'Casual')); setRated(rated);
-  let v960 = false; const vr = () => (v960 ? 'chess960' : undefined);
+  let v960 = false, vmode = ''; const vr = () => vmode || undefined;
   const modeBox = h('div', { class: 'seg' }), modeNote = h('div', { class: 'muted small', style: { marginTop: '6px' } });
-  const drawMode = () => { clear(modeBox); for (const [v, t] of [[false, '♟ Standard'], [true, '🎲 Chess960']]) modeBox.append(h('button', { class: v960 === v ? 'active' : '', onclick: () => { v960 = v; ratedBox.hidden = v; drawMode(); } }, t)); modeNote.textContent = v960 ? 'Chess960: shuffled back rank, same for both players. These games are casual (unrated).' : ''; };
+  const drawMode = () => { clear(modeBox); for (const [v, t] of [['', '♟ Standard'], ['chess960', '🎲 Chess960'], ['koth', '⛰ King of the Hill'], ['3check', '③ Three-check']]) modeBox.append(h('button', { class: vmode === v ? 'active' : '', onclick: () => { vmode = v; v960 = !!v; ratedBox.hidden = !!v; drawMode(); } }, t)); modeNote.textContent = vmode === 'chess960' ? 'Chess960: shuffled back rank, same for both players. These games are casual (unrated).' : vmode === 'koth' ? 'King of the Hill: also win by marching your king to d4, e4, d5 or e5. Casual (unrated).' : vmode === '3check' ? 'Three-check: also win by giving check three times. Casual (unrated).' : ''; };
   drawMode();
   const need = () => { if (!state.user) { toast('Log in to play online — it is free', 'info'); ctx.navigate('/login?next=' + encodeURIComponent('/play')); return false; } return true; };
   const quick = (i, inc) => { if (!need()) return; sendWs({ t: 'quick', initial: i, inc, rated: rated && !v960, variant: vr() }); showWaiting(`Finding an opponent for ${label(i, inc)}…`); };
@@ -39,7 +39,7 @@ export default async function play(root, ctx) {
   unsubs.push(on('ws:challenge_sent', (m) => toast('Challenge sent to ' + m.to, 'success')));
   // lobby
   const lobby = h('div', { class: 'list' });
-  const drawLobby = (seeks) => { clear(lobby); const others = seeks; if (!others.length) lobby.append(h('div', { class: 'empty' }, 'No open challenges right now.')); for (const s of others) lobby.append(h('div', null, h('a', { class: 'ulink', href: '#/u/' + s.user }, s.user), h('span', { class: 'muted' }, `(${s.rating})`), h('span', { class: 'chip' }, CAT_ICON[s.cat] + ' ' + label(s.tc.initial, s.tc.inc)), h('span', { class: 'chip' }, s.v === 'chess960' ? '🎲 960' : s.rated ? 'Rated' : 'Casual'), h('span', { class: 'spacer' }), s.userId === state.user?.id ? h('button', { class: 'btn small', onclick: () => sendWs({ t: 'cancel_seek' }) }, 'Withdraw') : h('button', { class: 'btn small primary', onclick: () => { if (need()) sendWs({ t: 'accept_seek', id: s.id }); } }, 'Accept'))); };
+  const drawLobby = (seeks) => { clear(lobby); const others = seeks; if (!others.length) lobby.append(h('div', { class: 'empty' }, 'No open challenges right now.')); for (const s of others) lobby.append(h('div', null, h('a', { class: 'ulink', href: '#/u/' + s.user }, s.user), h('span', { class: 'muted' }, `(${s.rating})`), h('span', { class: 'chip' }, CAT_ICON[s.cat] + ' ' + label(s.tc.initial, s.tc.inc)), h('span', { class: 'chip' }, s.v === 'chess960' ? '🎲 960' : s.v === 'koth' ? '⛰ KotH' : s.v === '3check' ? '③ 3-check' : s.rated ? 'Rated' : 'Casual'), h('span', { class: 'spacer' }), s.userId === state.user?.id ? h('button', { class: 'btn small', onclick: () => sendWs({ t: 'cancel_seek' }) }, 'Withdraw') : h('button', { class: 'btn small primary', onclick: () => { if (need()) sendWs({ t: 'accept_seek', id: s.id }); } }, 'Accept'))); };
   unsubs.push(on('ws:seeks', (m) => drawLobby(m.seeks))); drawLobby([]);
   const start = () => sendWs({ t: 'lobby' }); start(); unsubs.push(on('ws:open', start));
   // resume

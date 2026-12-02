@@ -166,6 +166,17 @@ try {
     D.send({ t: 'quick', initial: 300, inc: 0, rated: false }); E.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'chess960' }); await sleep(2500);
     ok(!D.msgs.some((m) => m.t === 'game'), '960 seeks never pair with standard seeks');
     D.send({ t: 'cancel_seek' }); E.send({ t: 'cancel_seek' }); await sleep(300); }
+  // --- King of the Hill online: the white king walks to d4
+  { const D = A, E = C; await sleep(300); D.msgs.length = 0; E.msgs.length = 0;
+    D.send({ t: 'quick', initial: 300, inc: 0, rated: true, variant: 'koth' }); E.send({ t: 'quick', initial: 300, inc: 0, rated: true, variant: 'koth' });
+    const gd = await D.wait((m) => m.t === 'game' && m.game?.id); const gid = gd.game.id, gm = gd.game;
+    ok(gm.variant === 'koth' && gm.rated === false, 'koth: quick match is an unrated King of the Hill game');
+    const wp = gm.white.name === 'alice' ? D : E, bp = wp === D ? E : D;
+    const seq = [['e2e3', wp], ['e7e6', bp], ['e1e2', wp], ['e8e7', bp], ['e2d3', wp], ['e7d6', bp], ['d3d4', wp]];
+    for (const [u, who] of seq) { who.send({ t: 'move', id: gid, uci: u }); await sleep(150); }
+    const end = await D.wait((m) => m.t === 'end' && m.id === gid, 4000).catch(() => null);
+    ok(end && end.result === '1-0' && end.reason === 'hill', 'koth: reaching d4 ends the game for white: ' + JSON.stringify(end && [end.result, end.reason])); }
+
 
   // --- tournaments
   const soon = Date.now() + 2500;

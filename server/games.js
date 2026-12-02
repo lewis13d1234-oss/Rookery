@@ -2,7 +2,9 @@
 import crypto from 'node:crypto';
 import { Chess, START_FEN } from '../shared/chess.js';
 import { chess960Fen } from '../shared/modes.js';
-const varOf = (m) => (m && m.variant === 'chess960' ? 'chess960' : '');
+const VARS = new Set(['chess960', 'koth', '3check']);
+const varOf = (m) => (m && VARS.has(m.variant) ? m.variant : '');
+const rulesOf = (v) => (v === 'koth' || v === '3check' ? v : null);
 const fenOf = (v) => (v === 'chess960' ? chess960Fen() : START_FEN);
 import { q, tx } from './db.js';
 import { send, sendUser, socketsOf, isOnline } from './hub.js';
@@ -37,7 +39,8 @@ class Game {
     this.tc = { initial: row.tc_initial, inc: row.tc_inc };
     this.cat = row.category; this.rated = !!row.rated; this.status = row.status;
     this.startFen = row.start_fen;
-    this.chess = new Chess(row.start_fen);
+    this.variant = row.variant || null;
+    this.chess = new Chess(row.start_fen); this.chess.variant = this.variant;
     for (const s of JSON.parse(row.moves || '[]')) if (!this.chess.move(s)) throw new Error('corrupt game ' + row.id);
     this.clocks = JSON.parse(row.clocks); this.lastTick = Date.now();
     this.result = row.result; this.reason = row.reason;
@@ -77,7 +80,7 @@ export function view(g, forUid = null) {
     id: g.id, status: g.status, tc: g.tc, cat: g.cat, rated: g.rated, private: g.private,
     white: { ...g.white, avatar: avatarOf(g.white), badge: badgeOf(g.white), rating: ratingOf(g.white.id, g.cat), online: g.white.id ? isOnline(g.white.id) : false },
     black: { ...g.black, avatar: avatarOf(g.black), badge: badgeOf(g.black), rating: ratingOf(g.black.id, g.cat), online: g.black.id ? isOnline(g.black.id) : false },
-    startFen: g.startFen, fen: g.chess.fen(), moves: g.chess.history(), uci: g.chess.historyUci(),
+    startFen: g.startFen, variant: g.variant, checks: g.variant === '3check' ? g.chess.checks : undefined, fen: g.chess.fen(), moves: g.chess.history(), uci: g.chess.historyUci(),
     clocks: g.liveClocks(now), turn: g.turn ? 'b' : 'w', serverNow: now, clockRunning: g.clockRunning(),
     result: g.result, reason: g.reason, drawOffer: g.drawOffer, rematch: g.rematch, ratingChange: g.ratingChange,
     tournamentId: g.tournamentId, inviteCode: forUid && g.colorOf(forUid) >= 0 && g.status === 'waiting' ? g.inviteCode : undefined,
@@ -93,16 +96,16 @@ function emit(g, msg) {
 }
 
 // ---------------------------------------------------------------- creation / persistence
-export function createGame({ white, black, tc, rated, tournamentId = null, private: priv = false, status = 'active', startFen = START_FEN }) {
+export function createGame({ white, black, tc, rated, tournamentId = null, private: priv = false, status = 'active', startFen = START_FEN, variant = null }) {
   const cat = categoryFor(tc.initial, tc.inc);
   const id = rid(6);
   const code = status === 'waiting' ? rid(5) : null;
   const ms = tc.initial * 1000;
   if (rated && (!white?.id || !black?.id)) rated = false;
   const wr = white?.id ? getRating(white.id, cat).rating : null, br = black?.id ? getRating(black.id, cat).rating : null;
-  q.run(`INSERT INTO games (id,white_id,black_id,white_name,black_name,category,tc_initial,tc_inc,rated,status,fen,start_fen,clocks,invite_code,private,tournament_id,white_rating_before,black_rating_before,created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    id, white?.id ?? null, black?.id ?? null, white?.name || '?', black?.name || '?', cat, tc.initial, tc.inc, rated ? 1 : 0, status, startFen, startFen, JSON.stringify([ms, ms]), code, priv ? 1 : 0, tournamentId, wr, br, Date.now());
+  q.run(`INSERT INTO games (id,white_id,black_id,white_name,black_name,category,tc_initial,tc_inc,rated,status,fen,start_fen,clocks,invite_code,private,tournament_id,white_rating_before,black_rating_before,created_at,variant)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    id, white?.id ?? null, black?.id ?? null, white?.name || '?', black?.name || '?', cat, tc.initial, tc.inc, rated ? 1 : 0, status, startFen, startFen, JSON.stringify([ms, ms]), code, priv ? 1 : 0, tournamentId, wr, br, Date.now(), variant);
   const g = new Game(q.get('SELECT * FROM games WHERE id=?', id));
   live.set(id, g);
   if (status === 'active') startGame(g);
@@ -153,7 +156,7 @@ function timeout(g) {
   const left = g.clocks[c] - (Date.now() - g.lastTick);
   if (left > 50) return armClock(g);
   const winnerColor = c ? 'w' : 'b';
-  if (!hasMatingMaterial(g.chess, winnerColor)) finish(g, '1/2-1/2', 'timeout-insufficient');
+  if (!g.variant && !hasMatingMaterial(g.chess, winnerColor)) finish(g, '1/2-1/2', 'timeout-insufficient');
   else finish(g, c ? '1-0' : '0-1', 'timeout');
 }
 
@@ -273,7 +276,7 @@ function actionRematch(g, uid, accept) {
   emit(g, { t: 'rematch', id: g.id, rematch: g.rematch });
   if (g.rematch.w && g.rematch.b) {
     if (activeGameOf(g.white.id, g.id) || activeGameOf(g.black.id, g.id)) throw new Error('A player already has a game in progress');
-    const ng = createGame({ white: g.black, black: g.white, tc: g.tc, rated: g.rated, private: g.private, startFen: fenOf(g.chess.c960 ? 'chess960' : '') });
+    const ng = createGame({ white: g.black, black: g.white, tc: g.tc, rated: g.rated, private: g.private, startFen: fenOf(g.chess.c960 ? 'chess960' : ''), variant: g.variant });
     g.rematch = { w: false, b: false };
     emit(g, { t: 'rematch_game', id: g.id, newId: ng.id });
   }
@@ -300,7 +303,7 @@ function pairUp(a, b, tc, rated, colorPref, v = '') {
   let wh = a, bl = b;
   if (colorPref === 'w') { wh = a; bl = b; } else if (colorPref === 'b') { wh = b; bl = a; } else if (Math.random() < 0.5) { wh = b; bl = a; }
   dropSeeksOf(a.userId); dropSeeksOf(b.userId);
-  return createGame({ white: { id: wh.userId, name: wh.name }, black: { id: bl.userId, name: bl.name }, tc, rated: v ? false : rated, startFen: fenOf(v) });
+  return createGame({ white: { id: wh.userId, name: wh.name }, black: { id: bl.userId, name: bl.name }, tc, rated: v ? false : rated, startFen: fenOf(v), variant: rulesOf(v) });
 }
 
 function blocked(a, b) { return !!q.get('SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)', a, b, b, a); }
@@ -417,7 +420,7 @@ export function handle(ws, m) {
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
       const me = { id: uid, name: ws.user.username }, open = { id: null, name: 'Waiting for opponent…' };
       const col = ['w', 'b'].includes(m.color) ? m.color : Math.random() < 0.5 ? 'w' : 'b';
-      const g = createGame({ white: col === 'w' ? me : open, black: col === 'w' ? open : me, tc, rated: !!m.rated && !varOf(m), private: true, status: 'waiting', startFen: fenOf(varOf(m)) });
+      const g = createGame({ white: col === 'w' ? me : open, black: col === 'w' ? open : me, tc, rated: !!m.rated && !varOf(m), private: true, status: 'waiting', variant: rulesOf(varOf(m)), startFen: fenOf(varOf(m)) });
       return send(ws, { t: 'invite_created', id: g.id, code: g.inviteCode });
     }
     case 'join': {
