@@ -9,8 +9,17 @@ import { toPgn } from '/shared/pgn.js';
 import { soundForMove, play } from '../sound.js';
 import { moveList, captured, resultText, clockEl, paintClock } from '../game-ui.js';
 
-// Server edition: nothing is stored on this device, so saving and resuming are no-ops.
-const saveGame = () => {}, saveLocal = () => {}, resumeCard = () => document.createDocumentFragment();
+// Server edition: only the unfinished game is kept on this device (localStorage); finished games are not saved.
+const saveGame = () => {};
+const LK = 'rk_local_game';
+const saveLocal = (v) => { try { v ? localStorage.setItem(LK, JSON.stringify(v)) : localStorage.removeItem(LK); } catch { /* storage unavailable */ } };
+function resumeCard(_k, title, detail, onResume) {
+  let r = null; try { r = JSON.parse(localStorage.getItem(LK) || 'null'); } catch { /* ignore */ }
+  if (!r || !r.moves?.length) return document.createDocumentFragment();
+  const el = h('div', { class: 'card resume-card' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, h('strong', null, title), h('div', { class: 'muted small' }, detail(r))),
+    h('button', { class: 'btn primary', onclick: () => onResume(r) }, 'Continue'), h('button', { class: 'btn ghost', onclick: () => { saveLocal(null); el.remove(); } }, 'Discard')));
+  return el;
+}
 const profiles = () => (state.user ? [{ name: state.user.username }] : []);
 const activeProfile = () => ({ name: state.user ? state.user.username : 'White' });
 const TCS = [['No clock', 0, 0], ['1+0', 60, 0], ['3+2', 180, 2], ['5+0', 300, 0], ['10+0', 600, 0], ['15+10', 900, 10]];
