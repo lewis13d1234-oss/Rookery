@@ -14,14 +14,17 @@ import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from
 const TCS = [['No clock', 0, 0], ['1+0', 60, 0], ['3+2', 180, 2], ['5+0', 300, 0], ['10+0', 600, 0], ['15+10', 900, 10]];
 export default async function computer(root, ctx) {
   ctx.setTitle('Play the computer'); ctx.wide();
-  let level = +localStorage.getItem('rk_level') || 3, color = 'w', tcIdx = 0, mode = 'standard', oddsCpu = true;
+  let level = +localStorage.getItem('rk_level') || 3, color = 'w', tcIdx = 0, mode = 'standard', oddsCpu = true, n960 = Math.floor(Math.random() * 960);
   const setup = h('div', { class: 'card setup' });
   const modeBox = h('div', { class: 'seg mode-seg' }), modeNote = h('p', { class: 'muted small' }), oddsBox = h('div', { class: 'seg' }), coachBox = h('div', { class: 'seg coach-seg' }), levelBox = h('div', { class: 'levels' }), colorBox = h('div', { class: 'seg' }), tcBox = h('div', { class: 'seg' });
   const oddsLabel = h('h3', { style: { marginTop: '16px' } }, 'Who starts without the piece?');
+  const nInput = h('input', { type: 'number', min: 0, max: 959, 'aria-label': 'Position number', class: 'n960', oninput: () => { const v = Math.round(+nInput.value); if (v >= 0 && v <= 959) n960 = v; } });
+  const posRow = h('div', { class: 'row n960-row', style: { gap: '8px', alignItems: 'center', marginTop: '8px' } }, h('span', { class: 'muted small' }, 'Position number'), nInput,
+    h('button', { class: 'btn', onclick: () => { n960 = Math.floor(Math.random() * 960); nInput.value = n960; } }, '🎲 Shuffle'), h('span', { class: 'muted small' }, '(518 is the normal start)'));
   const drawSetup = () => {
     clear(levelBox); for (const l of LEVELS) levelBox.append(h('button', { class: 'level' + (l.id === level ? ' active' : ''), onclick: () => { level = l.id; localStorage.setItem('rk_level', level); drawSetup(); } }, h('span', { 'aria-hidden': 'true' }, persona(l.id).icon + ' '), h('strong', null, l.name), h('span', { class: 'muted small' }, ' ' + persona(l.id).name + ' · ≈' + l.approxElo)));
     clear(modeBox); for (const m of MODES) modeBox.append(h('button', { class: mode === m.id ? 'active' : '', onclick: () => { mode = m.id; drawSetup(); } }, `${m.icon} ${m.name}`));
-    modeNote.textContent = modeInfo(mode).blurb;
+    modeNote.textContent = modeInfo(mode).blurb; posRow.hidden = mode !== 'chess960'; nInput.value = n960;
     clear(oddsBox); oddsBox.hidden = !ODDS.has(mode); for (const [v, t] of [[true, 'The computer'], [false, 'Me']]) oddsBox.append(h('button', { class: oddsCpu === v ? 'active' : '', onclick: () => { oddsCpu = v; drawSetup(); } }, t));
     oddsLabel.hidden = !ODDS.has(mode);
     clear(coachBox); { const pref = coachPref(); for (const [id, t] of [['off', 'No coach'], ...COACHES.map((c) => [c.id, `${c.icon} ${c.name.replace('Coach ', '')}`])]) coachBox.append(h('button', { class: (id === 'off' ? !pref.on : pref.on && pref.who === id) ? 'active' : '', title: COACHES.find((c) => c.id === id)?.about || 'Play without a coach', onclick: () => { setCoachPref(id === 'off' ? { on: false } : { on: true, who: id }); drawSetup(); } }, t)); }
@@ -30,14 +33,14 @@ export default async function computer(root, ctx) {
   };
   drawSetup();
   setup.append(h('h1', null, 'Play the computer'), h('p', { class: 'muted' }, 'Free, unlimited games against the Rookery engine, right in your browser. Strength labels are rough estimates, not measured ratings.'),
-    h('h3', null, 'Game mode'), modeBox, modeNote, oddsLabel, oddsBox, h('h3', { style: { marginTop: '16px' } }, 'Strength'), levelBox, h('h3', { style: { marginTop: '16px' } }, 'You play'), colorBox, h('h3', { style: { marginTop: '16px' } }, 'Clock'), tcBox, h('h3', { style: { marginTop: '16px' } }, 'Coach'), coachBox, h('p', { class: 'muted small' }, 'A coach grades your moves, gives hints and reviews the game. Switch one on or off during the game any time.'),
+    h('h3', null, 'Game mode'), modeBox, modeNote, posRow, oddsLabel, oddsBox, h('h3', { style: { marginTop: '16px' } }, 'Strength'), levelBox, h('h3', { style: { marginTop: '16px' } }, 'You play'), colorBox, h('h3', { style: { marginTop: '16px' } }, 'Clock'), tcBox, h('h3', { style: { marginTop: '16px' } }, 'Coach'), coachBox, h('p', { class: 'muted small' }, 'A coach grades your moves, gives hints and reviews the game. Switch one on or off during the game any time.'),
     h('div', { style: { marginTop: '20px' } }, h('button', { class: 'btn primary large', onclick: () => start() }, 'Start game'), ' ', h('a', { class: 'btn large', href: '#/botmatch' }, '🤖 Watch two computers play')));
   root.append(setup);
   let cleanup = () => {};
   function start() {
     clear(root); const c = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color; const [, tcI, tcInc] = TCS[tcIdx];
     const odds = ODDS.has(mode) ? (oddsCpu ? (c === 'w' ? 'b' : 'w') : c) : 'b';
-    cleanup = playGame(root, ctx, { mode, startFen: modeFen(mode, { oddsFor: odds }), level, human: c, initial: tcI, inc: tcInc, again: () => { cleanup(); clear(root); root.append(setup); } });
+    cleanup = playGame(root, ctx, { mode, startFen: modeFen(mode, { oddsFor: odds, n: n960 }), level, human: c, initial: tcI, inc: tcInc, again: () => { cleanup(); clear(root); root.append(setup); } });
   }
   return () => cleanup();
 }

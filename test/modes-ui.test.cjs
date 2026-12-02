@@ -16,8 +16,9 @@ const base = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   // Chess960
   await p.goto(base + '#/support'); await p.goto(base + '#/play/computer'); await p.waitForSelector('.level');
   await p.click('.mode-seg button:has-text("Chess960")'); ok(/shuffled/i.test(await p.innerText('.setup')), 'Chess960 blurb is shown');
+  ok(await p.locator('.n960-row').isVisible(), 'Chess960 shows the position number picker'); await p.fill('.n960', '518');
   await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
-  ok(await pieces() === 32, 'Chess960 starts with all 32 pieces'); ok(/Chess960/.test(await p.innerText('.side-panel')), 'panel shows Chess960');
+  ok(await pieces() === 32, 'Chess960 starts with all 32 pieces'); ok(await p.locator('.board .piece').first().isVisible() && /Chess960/.test(await p.innerText('.side-panel')), 'position 518 loads'); ok(/Chess960/.test(await p.innerText('.side-panel')), 'panel shows Chess960');
   await clickMove(p, 'e2', 'e4'); await p.waitForTimeout(2500); ok(/e4/.test(await p.locator('.moves').innerText()), 'Chess960: a move can be played and the computer answers');
   ok(await p.locator('.moves').innerText().then((t) => t.trim().split(/\s+/).length >= 3), 'computer replied in the shuffled position');
   ok(errs.length === 0, 'no console errors ' + errs.join(';'));
