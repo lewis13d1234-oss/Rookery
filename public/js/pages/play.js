@@ -49,6 +49,7 @@ export default async function play(root, ctx) {
     h('div', { class: 'grid-2', style: { marginTop: '16px' } }, custom, challenge),
     h('div', { class: 'grid-2', style: { marginTop: '16px' } },
       h('div', { class: 'card' }, h('h3', null, '🤖 Play the computer'), h('p', { class: 'muted' }, 'Six strength levels, hints, takebacks and unlimited games — no account needed.'), h('a', { class: 'btn primary', href: '#/play/computer' }, 'Play vs computer')),
+      h('div', { class: 'card' }, h('h3', null, '👥 Two players, one device'), h('p', { class: 'muted' }, 'Pass the device back and forth or sit side by side. All game modes, optional clock.'), h('a', { class: 'btn', href: '#/play/local' }, 'Play a friend here')),
       h('div', { class: 'card flush' }, h('div', { style: { padding: '16px 18px 0' } }, h('h3', null, '📣 Open challenges')), lobby)));
   return () => { unsubs.forEach((f) => f()); sendWs({ t: 'lobby_leave' }); if (waiting) sendWs({ t: 'cancel_seek' }); };
 }
