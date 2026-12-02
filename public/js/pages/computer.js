@@ -23,7 +23,7 @@ export default async function computer(root, ctx) {
     h('button', { class: 'btn', onclick: () => { n960 = Math.floor(Math.random() * 960); nInput.value = n960; } }, '🎲 Shuffle'), h('span', { class: 'muted small' }, '(518 is the normal start)'));
   const drawSetup = () => {
     clear(levelBox); for (const l of LEVELS) levelBox.append(h('button', { class: 'level' + (l.id === level ? ' active' : ''), onclick: () => { level = l.id; localStorage.setItem('rk_level', level); drawSetup(); } }, h('span', { 'aria-hidden': 'true' }, persona(l.id).icon + ' '), h('strong', null, l.name), h('span', { class: 'muted small' }, ' ' + persona(l.id).name + ' · ≈' + l.approxElo)));
-    clear(modeBox); for (const m of MODES) modeBox.append(h('button', { class: mode === m.id ? 'active' : '', onclick: () => { mode = m.id; drawSetup(); } }, `${m.icon} ${m.name}`));
+    clear(modeBox); for (const m of MODES.filter((x) => !x.noComputer)) modeBox.append(h('button', { class: mode === m.id ? 'active' : '', onclick: () => { mode = m.id; drawSetup(); } }, `${m.icon} ${m.name}`));
     modeNote.textContent = modeInfo(mode).blurb; posRow.hidden = mode !== 'chess960'; nInput.value = n960;
     clear(oddsBox); oddsBox.hidden = !ODDS.has(mode); for (const [v, t] of [[true, 'The computer'], [false, 'Me']]) oddsBox.append(h('button', { class: oddsCpu === v ? 'active' : '', onclick: () => { oddsCpu = v; drawSetup(); } }, t));
     oddsLabel.hidden = !ODDS.has(mode);

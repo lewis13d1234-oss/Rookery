@@ -44,4 +44,14 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
   ok(variantPick(w, 'a2a3') === 'd1h5', '3check: computer plays the third check'); w.move('Qh5+');
   ok(w.status().over && w.status().result === '1-0' && w.status().reason === 'threecheck', '3check: third check wins ' + JSON.stringify(w.status()));
   const rp = Chess.replay(['e3', 'e6', 'Ke2', 'Ke7', 'Kd3', 'Kd6', 'Kd4'], undefined, 'koth'); ok(rp.status().over, 'koth: replay with variant ends the game'); }
+// Antichess: forced captures, no check, king promotion, win by running out of moves
+{ const a = new Chess(); a.variant = 'anti'; ok(a.moves().length === 20, 'anti: 20 opening moves'); a.move('e3'); a.move('b5');
+  ok(a.moves().length === 1 && a.moves()[0] === 'Bxb5', 'anti: a capture is compulsory'); ok(!a.inCheck(), 'anti: there is no check');
+  const pr = new Chess('8/P7/8/8/8/8/8/k6K w - - 0 1'); pr.variant = 'anti'; ok(pr.moves().includes('a8=K'), 'anti: pawns may promote to a king'); ok(pr.move('a8=K')?.san === 'a8=K', 'anti: king promotion plays');
+  const cs = new Chess('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'); cs.variant = 'anti'; ok(!cs.moves().includes('O-O'), 'anti: no castling');
+  let seed2 = 11; const r2 = () => (seed2 = (seed2 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let ended = 0, consistent = true, kcap = 0;
+  for (let t = 0; t < 120 && ended < 8; t++) { const g = new Chess(); g.variant = 'anti';
+    for (let i = 0; i < 500 && !g.status().over; i++) { const l = g.moves(); const mv = g.move(l[Math.floor(r2() * l.length)]); if (!mv) { consistent = false; break; } }
+    const st = g.status(); if (st.over && st.reason === 'antiwin') { ended++; if (g.legalMoves().length !== 0 || st.result !== (g.turn ? '0-1' : '1-0')) consistent = false; } }
+  ok(ended >= 1 && consistent, 'anti: random games end with the side that has no moves winning (' + ended + ' ended)'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

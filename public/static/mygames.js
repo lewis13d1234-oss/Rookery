@@ -42,7 +42,7 @@ export default async function mygames(root, ctx) {
   const cpu = c.list.filter((g) => g.mode === 'cpu'); const w = cpu.filter(won).length, d = cpu.filter((g) => g.result === '1/2-1/2').length, l = cpu.length - w - d;
   const stat = (v, t) => h('div', { class: 'card stat' }, h('div', { class: 'muted small' }, t), h('div', { class: 'big' }, v));
   const listBox = h('div', { class: 'col' });
-  const pgnOf = (g) => toPgn({ headers: { Event: g.mode === 'cpu' ? 'Rookery vs computer' : g.mode === 'online' ? 'Rookery online friendly' : 'Rookery two-player game', White: g.white, Black: g.black, Date: new Date(g.ts).toISOString().slice(0, 10).replace(/-/g, '.'), ...(g.variant ? { Variant: g.variant === 'koth' ? 'King of the Hill' : 'Three-check' } : g.fen && /^[^ ]+ w [A-Ha-h]{2,4} /.test(g.fen) ? { Variant: 'Chess960' } : {}) }, moves: g.moves, result: g.result, fen: g.fen });
+  const pgnOf = (g) => toPgn({ headers: { Event: g.mode === 'cpu' ? 'Rookery vs computer' : g.mode === 'online' ? 'Rookery online friendly' : 'Rookery two-player game', White: g.white, Black: g.black, Date: new Date(g.ts).toISOString().slice(0, 10).replace(/-/g, '.'), ...(g.variant ? { Variant: ({ koth: 'King of the Hill', '3check': 'Three-check', anti: 'Antichess' })[g.variant] } : g.fen && /^[^ ]+ w [A-Ha-h]{2,4} /.test(g.fen) ? { Variant: 'Chess960' } : {}) }, moves: g.moves, result: g.result, fen: g.fen });
   const draw = () => {
     clear(listBox); const all = listGames();
     if (!all.length) { listBox.append(h('p', { class: 'muted' }, 'No finished games yet. ', h('a', { href: '#/play' }, 'Play the computer'), ' or ', h('a', { href: '#/local' }, 'a friend on this device'), '.')); return; }

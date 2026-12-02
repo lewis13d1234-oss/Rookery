@@ -2,9 +2,9 @@
 import crypto from 'node:crypto';
 import { Chess, START_FEN } from '../shared/chess.js';
 import { chess960Fen } from '../shared/modes.js';
-const VARS = new Set(['chess960', 'koth', '3check']);
+const VARS = new Set(['chess960', 'koth', '3check', 'anti']);
 const varOf = (m) => (m && VARS.has(m.variant) ? m.variant : '');
-const rulesOf = (v) => (v === 'koth' || v === '3check' ? v : null);
+const rulesOf = (v) => (v === 'koth' || v === '3check' || v === 'anti' ? v : null);
 const fenOf = (v) => (v === 'chess960' ? chess960Fen() : START_FEN);
 import { q, tx } from './db.js';
 import { send, sendUser, socketsOf, isOnline } from './hub.js';

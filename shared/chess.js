@@ -226,7 +226,7 @@ export class Chess {
     return false;
   }
 
-  inCheck() { return this.isAttacked(this.kings[this.turn], this.turn ^ 1); }
+  inCheck() { return this.variant === 'anti' ? false : this.isAttacked(this.kings[this.turn], this.turn ^ 1); }
 
   // ---------- generation ----------
   gen(out = [], capsOnly = false) {
@@ -388,7 +388,16 @@ export class Chess {
     return true;
   }
 
+  /** Antichess: no check, no castling, captures are compulsory, pawns may promote to a king. */
+  antiMoves() {
+    let all = this.gen([]).filter((m) => !((m >> 17) & (F_KS | F_QS)));
+    for (const m of all.slice()) if (((m >> 14) & 7) === Q) all.push((m & ~(7 << 14)) | (K << 14));
+    const caps = all.filter((m) => (m >> 17) & (F_CAP | F_EP));
+    return caps.length ? caps : all;
+  }
+
   legalMoves() {
+    if (this.variant === 'anti') return this.antiMoves();
     const pseudo = this.gen([]), res = [];
     for (let i = 0; i < pseudo.length; i++) {
       if (this.makeLegal(pseudo[i])) { this.unmake(); res.push(pseudo[i]); }
@@ -397,6 +406,7 @@ export class Chess {
   }
 
   hasLegalMove() {
+    if (this.variant === 'anti') return this.antiMoves().length > 0;
     const pseudo = this.gen([]);
     for (let i = 0; i < pseudo.length; i++) {
       if (this.makeLegal(pseudo[i])) { this.unmake(); return true; }
@@ -455,7 +465,7 @@ export class Chess {
       const flag = s === 'O-O' ? F_KS : F_QS;
       return legal.find((m) => (m >> 17) & flag) || 0;
     }
-    const mt = /^([NBRQK])?([a-h])?([1-8])?(x|-)?([a-h][1-8])(?:=?([NBRQ]))?$/.exec(s);
+    const mt = /^([NBRQK])?([a-h])?([1-8])?(x|-)?([a-h][1-8])(?:=?([NBRQK]))?$/.exec(s);
     if (!mt) return 0;
     const type = mt[1] ? PIECE_LETTERS.indexOf(mt[1]) : P;
     const to = sqFromName(mt[5]);
@@ -624,6 +634,8 @@ export class Chess {
   variantResult() {
     if (this.variant === 'koth') {
       for (const c of [this.turn ^ 1, this.turn]) if (HILL.has(this.kings[c])) return { over: true, result: c ? '0-1' : '1-0', reason: 'hill' };
+    } else if (this.variant === 'anti') {
+      if (!this.antiMoves().length) return { over: true, result: this.turn ? '0-1' : '1-0', reason: 'antiwin' };
     } else if (this.variant === '3check') {
       if (this.checks[0] >= 3) return { over: true, result: '1-0', reason: 'threecheck' };
       if (this.checks[1] >= 3) return { over: true, result: '0-1', reason: 'threecheck' };

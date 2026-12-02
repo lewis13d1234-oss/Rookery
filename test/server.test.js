@@ -178,6 +178,17 @@ try {
     ok(end && end.result === '1-0' && end.reason === 'hill', 'koth: reaching d4 ends the game for white: ' + JSON.stringify(end && [end.result, end.reason])); }
 
 
+  // --- Antichess online: captures are compulsory
+  { const D = A, E = C; await sleep(400); D.msgs.length = 0; E.msgs.length = 0;
+    D.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'anti' }); E.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'anti' });
+    const gd = await D.wait((m) => m.t === 'game' && m.game?.id); const gid = gd.game.id, gm = gd.game; ok(gm.variant === 'anti', 'anti: quick match makes an Antichess game');
+    const wp = gm.white.name === 'alice' ? D : E, bp = wp === D ? E : D;
+    for (const [u, who] of [['e2e3', wp], ['b7b5', bp]]) { who.send({ t: 'move', id: gid, uci: u }); await sleep(150); }
+    bp.msgs.length = 0; wp.send({ t: 'move', id: gid, uci: 'a2a3' }); await sleep(500);
+    ok(!bp.msgs.some((m) => m.t === 'move'), 'anti: a quiet move is refused while a capture is available');
+    wp.send({ t: 'move', id: gid, uci: 'f1b5' }); const ok2 = await bp.wait((m) => m.t === 'move' && m.id === gid, 3000).catch(() => null); ok(!!ok2, 'anti: the compulsory capture is accepted');
+    wp.send({ t: 'resign', id: gid }); await sleep(300); }
+
   // --- tournaments
   const soon = Date.now() + 2500;
   r = await A.api('POST', '/api/tournaments', { name: 'Test Swiss', kind: 'swiss', initial: 60, inc: 0, rounds: 1, startTs: soon }); ok(r.status === 200, 'swiss tournament created'); const tid = r.id;

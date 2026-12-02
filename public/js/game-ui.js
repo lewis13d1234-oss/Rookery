@@ -26,7 +26,7 @@ export function captured(fen) {
   }
   return { ...out, diff };
 }
-export const REASONS = { checkmate: 'by checkmate', hill: 'by reaching the centre', threecheck: 'by giving three checks', resignation: 'by resignation', timeout: 'on time', 'timeout-insufficient': 'on time vs insufficient material', stalemate: 'by stalemate', agreement: 'by agreement', threefold: 'by threefold repetition', fifty: 'by the fifty-move rule', fivefold: 'by fivefold repetition', seventyfive: 'by the 75-move rule', insufficient: 'by insufficient material', abandoned: 'because a player left', aborted: 'game aborted', 'no-show': 'no-show', expired: 'expired', cancelled: 'cancelled' };
+export const REASONS = { checkmate: 'by checkmate', hill: 'by reaching the centre', threecheck: 'by giving three checks', antiwin: 'by having no moves left', resignation: 'by resignation', timeout: 'on time', 'timeout-insufficient': 'on time vs insufficient material', stalemate: 'by stalemate', agreement: 'by agreement', threefold: 'by threefold repetition', fifty: 'by the fifty-move rule', fivefold: 'by fivefold repetition', seventyfive: 'by the 75-move rule', insufficient: 'by insufficient material', abandoned: 'because a player left', aborted: 'game aborted', 'no-show': 'no-show', expired: 'expired', cancelled: 'cancelled' };
 export function resultText(result, reason, myColor) {
   const why = REASONS[reason] || reason || '';
   if (reason === 'aborted') return { title: 'Game aborted', sub: 'No rating change.' };

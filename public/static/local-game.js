@@ -21,13 +21,13 @@ export default async function local(root, ctx) {
   const setup = h('div', { class: 'card setup' }); const tcBox = h('div', { class: 'seg' });
   const draw = () => { clear(tcBox); TCS.forEach(([t], i) => tcBox.append(h('button', { class: tcIdx === i ? 'active' : '', onclick: () => { tcIdx = i; draw(); } }, t))); };
   draw();
-  const modeSel = h('select', { 'aria-label': 'Game mode' }, [['standard', 'Standard'], ['chess960', 'Chess960 (shuffled back rank)'], ['koth', 'King of the Hill'], ['3check', 'Three-check']].map(([v, t]) => h('option', { value: v }, t)));
+  const modeSel = h('select', { 'aria-label': 'Game mode' }, [['standard', 'Standard'], ['chess960', 'Chess960 (shuffled back rank)'], ['koth', 'King of the Hill'], ['3check', 'Three-check'], ['anti', 'Antichess (captures are compulsory)']].map(([v, t]) => h('option', { value: v }, t)));
   const fl = h('input', { type: 'checkbox', checked: flip, onchange: () => { flip = fl.checked; try { localStorage.setItem('rk_autoflip', flip ? '1' : '0'); } catch {} } });
   setup.append(h('h1', null, 'Two players, one device'), h('p', { class: 'muted' }, 'Pass the device back and forth, or sit side by side. Full rules, with an optional clock.'), h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'White'), wsel), h('label', { class: 'field' }, h('span', null, 'Black'), bsel)), h('h3', null, 'Clock'), tcBox,
     h('label', { class: 'check', style: { marginTop: '14px' } }, fl, ' Turn the board after every move'), h('label', { class: 'field', style: { marginTop: '14px' } }, h('span', null, 'Game mode'), modeSel), h('div', { style: { marginTop: '20px' } }, h('button', { class: 'btn primary large', onclick: start }, 'Start game')));
   const rc = resumeCard('local', 'Unfinished two-player game', (r) => `${r.o.white} vs ${r.o.black} \u00b7 ${Math.ceil(r.moves.length / 2)} moves`, (r) => { clear(root); cleanup = game(root, { ...r.o, resume: r, again: () => { cleanup(); clear(root); root.append(setup); } }); });
   root.append(rc, setup);
-  function start() { clear(root); const [, initial, inc] = TCS[tcIdx]; cleanup = game(root, { startFen: modeSel.value === 'chess960' ? chess960Fen() : START_FEN, variant: ['koth', '3check'].includes(modeSel.value) ? modeSel.value : null, initial, inc, flip, white: wsel.value, black: bsel.value, again: () => { cleanup(); clear(root); root.append(setup); } }); }
+  function start() { clear(root); const [, initial, inc] = TCS[tcIdx]; cleanup = game(root, { startFen: modeSel.value === 'chess960' ? chess960Fen() : START_FEN, variant: ['koth', '3check', 'anti'].includes(modeSel.value) ? modeSel.value : null, initial, inc, flip, white: wsel.value, black: bsel.value, again: () => { cleanup(); clear(root); root.append(setup); } }); }
   return () => cleanup();
 }
 function game(root, o) {
@@ -46,7 +46,7 @@ function game(root, o) {
     const fen = viewPly == null ? chess.fen() : fenAt(viewPly); const hist = chess.history(), uci = chess.historyUci(), li = (viewPly ?? hist.length) - 1; const g = new Chess(fen);
     board.setPosition(fen, { lastMove: li >= 0 ? [uci[li].slice(0, 2), uci[li].slice(2, 4)] : null, check: g.inCheck() ? board.kingSquare(g.turnColor()) : null, animate });
     board.setInteractive(!over && viewPly == null, chess.turnColor()); moveList(movesEl, hist, viewPly ?? hist.length, goto);
-    turnEl.textContent = over ? 'Game over' : `${nm(chess.turnColor())} to move`; if (chess.variant === '3check') turnEl.textContent += ` \u00b7 checks W ${chess.checks[0]}/3, B ${chess.checks[1]}/3`; else if (chess.variant === 'koth') turnEl.textContent += ' \u00b7 king to the centre wins'; drawActions();
+    turnEl.textContent = over ? 'Game over' : `${nm(chess.turnColor())} to move`; if (chess.variant === '3check') turnEl.textContent += ` \u00b7 checks W ${chess.checks[0]}/3, B ${chess.checks[1]}/3`; else if (chess.variant === 'koth') turnEl.textContent += ' \u00b7 king to the centre wins'; else if (chess.variant === 'anti') turnEl.textContent += ' \u00b7 lose all your pieces to win'; drawActions();
   }
   function paint() {
     const c = [...clocks], now = Date.now();
@@ -54,7 +54,7 @@ function game(root, o) {
     const b = board.o.orientation; for (const [el, col] of [[topClock, b === 'w' ? 'b' : 'w'], [botClock, b]]) { if (!o.initial) { el.textContent = '∞'; continue; } paintClock(el, c[col === 'w' ? 0 : 1], !over && chess.turnColor() === col && chess.ply >= 2); }
   }
   function end(result, reason) { if (over) return; over = { result, reason }; saveLocal(null); clearInterval(timer); if (chess.ply > 0) saveGame({ mode: 'local', variant: o.variant || undefined, fen: o.startFen, result, reason, moves: chess.history(), white: o.white, black: o.black }); const r = resultText(result, reason, null); clear(banner); banner.append(h('div', { class: 'card result-banner' }, h('h3', null, r.title), h('div', { class: 'muted' }, `${result} · ${r.sub}`))); play('end'); refresh(false); }
-  const pgn = () => toPgn({ headers: { Event: 'Rookery two-player game', White: o.white, Black: o.black }, moves: chess.history(), result: over?.result || '*', fen: o.startFen, ...(o.variant ? { headers: { Event: 'Rookery two-player game', White: o.white, Black: o.black, Variant: o.variant === 'koth' ? 'King of the Hill' : 'Three-check' } } : {}) }) ;
+  const pgn = () => toPgn({ headers: { Event: 'Rookery two-player game', White: o.white, Black: o.black }, moves: chess.history(), result: over?.result || '*', fen: o.startFen, ...(o.variant ? { headers: { Event: 'Rookery two-player game', White: o.white, Black: o.black, Variant: ({ koth: 'King of the Hill', '3check': 'Three-check', anti: 'Antichess' })[o.variant] } } : {}) }) ;
   function drawActions() {
     clear(actions);
     if (!over) {

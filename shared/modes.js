@@ -7,11 +7,12 @@ export const MODES = [
   { id: 'chess960', icon: '🎲', name: 'Chess960', blurb: 'Fischer Random: the back rank is shuffled (960 possible starts), so opening theory is useless and you have to think from move one.' },
   { id: 'koth', icon: '⛰', name: 'King of the Hill', blurb: 'Normal chess, but you also win by marching your king to one of the four centre squares (d4, e4, d5, e5). Mind your king!' },
   { id: '3check', icon: '③', name: 'Three-check', blurb: 'Normal chess, but you also win by giving check three times. Every check counts, so attack early.' },
+  { id: 'anti', icon: '☠', name: 'Antichess', noComputer: true, blurb: 'Losing chess: captures are compulsory and you win by losing all your pieces or by having no legal move. The king is an ordinary piece and there is no check. Two-player only for now.' },
   { id: 'knight', icon: '🐴', name: 'Knight odds', blurb: 'One side starts without a knight. A friendly handicap for uneven games.' },
   { id: 'rook', icon: '🏰', name: 'Rook odds', blurb: 'One side starts without the a-rook (and loses that castling right).' },
   { id: 'queen', icon: '👑', name: 'Queen odds', blurb: 'One side starts without the queen. A big handicap: great practice for the stronger player.' },
 ];
-export const RULE_VARIANTS = new Set(['koth', '3check']);
+export const RULE_VARIANTS = new Set(['koth', '3check', 'anti']);
 export const ODDS = new Set(['knight', 'rook', 'queen']);
 export const modeInfo = (id) => MODES.find((m) => m.id === id) || MODES[0];
 
