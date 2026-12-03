@@ -1,4 +1,5 @@
 import { askNotifyPermission } from '../move-alert.js';
+import { modal, promptBox } from '../util.js';
 import { h, clear, toast, avatar, tabs, pickFile, confirmBox, photoToAvatar, parseAvatar, avatarValue, avatarColorPicker } from '../util.js';
 import { state, get, put, post, del, setPrefs, refreshMe, BOARDS, BACKGROUNDS, PROFILE_THEMES, DEFAULT_PREFS } from '../api.js';
 import { PIECE_SETS, pieceSvg } from '../pieces.js';
@@ -58,9 +59,16 @@ export default async function settings(root, ctx) {
         h('h3', null, 'Change password'), h('label', { class: 'field' }, h('span', null, 'Current password'), cur), h('label', { class: 'field' }, h('span', null, 'New password (8+ characters)'), nw),
         h('button', { class: 'btn primary', onclick: async () => { try { await put('/api/me/password', { current: cur.value, password: nw.value }); cur.value = nw.value = ''; toast('Password changed. Other devices were signed out.', 'success'); } catch (e) { toast(e.message, 'error'); } } }, 'Change password')),
         h('section', { class: 'card' }, h('h2', null, 'Blocked players'), blocked),
+        h('section', { class: 'card danger-zone' }, h('h2', null, 'Delete account'), h('p', { class: 'muted' }, 'Permanently deletes your account, friends, messages, ratings and badges. Your finished games stay in other players\u2019 histories under your old name. This cannot be undone.'),
+          state.user.owner ? h('p', { class: 'muted small' }, 'The owner account cannot be deleted.') : h('button', { class: 'btn danger', onclick: deleteAccountDialog }, 'Delete my account\u2026')),
         h('section', { class: 'card' }, h('h2', null, 'Reset preferences'), h('button', { class: 'btn', onclick: async () => { if (await confirmBox('Reset preferences?', 'Theme, board, pieces and sound go back to defaults.', 'Reset')) { setPrefs({ ...DEFAULT_PREFS }); toast('Preferences reset'); show('appearance'); } } }, 'Restore defaults'))];
     },
   };
+  function deleteAccountDialog() {
+    const pw = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Your password' }), conf = h('input', { placeholder: state.user.username, 'aria-label': 'Type your username to confirm', autocomplete: 'off' });
+    const go = h('button', { class: 'btn danger', onclick: async () => { try { await post('/api/me/delete', { password: pw.value, confirm: conf.value }); m.close?.(); toast('Your account has been deleted', 'success'); await refreshMe(); location.hash = '#/'; location.reload(); } catch (e) { toast(e.message, 'error'); } } }, 'Delete forever');
+    const m = modal('Delete your account?', h('div', null, h('p', null, 'This permanently deletes ', h('b', null, state.user.username), '. Enter your password and type your username to confirm.'), h('label', { class: 'field' }, h('span', null, 'Password'), pw), h('label', { class: 'field' }, h('span', null, 'Type your username'), conf)), { actions: [go] });
+  }
   function pieceNode(c, t, set) { const s = h('span', { class: 'pv' }); s.append(new DOMParser().parseFromString(pieceSvg(c, t, set), 'image/svg+xml').documentElement); return s; }
   let current = ctx.query.tab || 'appearance';
   function show(id) { current = id; clear(panel); panel.append(h('div', { class: 'col' }, sections[id]())); }

@@ -297,3 +297,10 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .team-seats { display: grid; gap: 6px; margin: 6px 0 10px; } .team-seatrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; }
 .team-seatrow.mover { border-color: var(--accent, #e0a33e); background: color-mix(in srgb, var(--accent, #e0a33e) 14%, transparent); }
 .team-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.team-chatbox .chat-log { flex: none; min-height: 140px; max-height: 240px; padding: 0 0 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.team-chatbox .row { flex-wrap: nowrap; } .team-chatbox .row input { flex: 1; min-width: 0; }
+.cbadge.clickable, .rbadge.clickable { cursor: pointer; } .cbadge.clickable:hover, .cbadge.clickable:focus-visible { filter: brightness(1.25); outline: none; }
+.badge-explain { text-align: center; } .badge-big { --tone: #7a8aa0; font-size: 2.6rem; width: 84px; height: 84px; margin: 4px auto 10px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--tone) 22%, transparent); border: 2px solid color-mix(in srgb, var(--tone) 60%, transparent); }
+.badge-big.green { --tone: #2fbf71; } .badge-big.orange { --tone: #f08a24; } .badge-big.blue { --tone: #3e8bff; } .badge-big.purple { --tone: #a35cff; } .badge-big.gold { --tone: #e0b020; } .badge-big.pink { --tone: #ff5fa2; }
+.danger-zone { border-color: color-mix(in srgb, var(--bad, #e5484d) 50%, var(--line)); }

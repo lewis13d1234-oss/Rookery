@@ -153,6 +153,28 @@ route('PUT', '/api/me/password', { auth: 'user', rl: ['pw', 10, 3600_000] }, ({ 
   q.run('DELETE FROM sessions WHERE user_id=? AND token_hash != ?', user.id, S.sha256(token));
   return { ok: true };
 });
+// Deleting an account removes the player and everything that belongs to them (friends, messages, ratings, badges, ...).
+// Finished games stay in other players' histories under the name that was used; the owner account can never be deleted.
+function removeAccount(target, actor, why) {
+  if (isOwner(target)) throw new HttpError(403, 'The owner account cannot be deleted');
+  if (G.activeGameOf(target.id)) throw bad(actor.id === target.id ? 'Finish or resign your current game first' : 'They are in a game right now');
+  if (TEAM.tableOf(target.id)) throw bad(actor.id === target.id ? 'Leave your 2v2 table first' : 'They are at a 2v2 table right now');
+  if (target.role === 'admin' && q.get("SELECT COUNT(*) n FROM users WHERE role='admin'").n <= 1) throw bad('This is the only administrator, so the account cannot be deleted');
+  audit(actor, actor.id === target.id ? 'account:self-delete' : 'account:delete', target.username, why);
+  const socks = [...hub.socketsOf(target.id)]; q.run('DELETE FROM users WHERE id=?', target.id); loadBadges();
+  for (const ws of socks) { try { ws.close(); } catch { /* already closed */ } }
+}
+route('POST', '/api/me/delete', { auth: 'user', rl: ['delete', 5, 3600_000] }, ({ user, body, setCookie }) => {
+  if (!S.verifyPassword(String(body.password || ''), user.pass_hash)) throw bad('Password is incorrect');
+  if (String(body.confirm || '').trim().toLowerCase() !== user.username.toLowerCase()) throw bad('Type your username to confirm');
+  removeAccount(user, user, ''); setCookie(''); return { ok: true };
+});
+route('POST', '/api/admin/users/:id/delete', { auth: 'user' }, ({ user, params, body }) => {
+  needAdmin(user); const t = q.get('SELECT * FROM users WHERE id=?', Number(params.id)); if (!t) throw new HttpError(404, 'No such user');
+  if (t.id === user.id) throw bad('Use Settings to delete your own account');
+  if (t.role === 'admin' && !isOwner(user)) throw new HttpError(403, 'Only the owner can delete an administrator');
+  removeAccount(t, user, String(body.reason || '').slice(0, 200)); return { ok: true };
+});
 route('GET', '/api/avatar/:name', { auth: false }, ({ params, res }) => {
   const u = q.get('SELECT avatar FROM users WHERE username=?', params.name);
   const m = u?.avatar && /^data:(image\/[a-z]+);base64,(.+)$/.exec(u.avatar);

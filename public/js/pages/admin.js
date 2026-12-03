@@ -42,8 +42,13 @@ export default async function admin(root, ctx) {
             h('td', null, h('div', { class: 'row' }, u.id === state.user.id ? null : u.owner ? h('span', { class: 'muted small' }, 'Protected: owner') : [
               u.status === 'active' ? [h('button', { class: 'btn small', onclick: () => moderate(u, 'suspended') }, 'Suspend'), h('button', { class: 'btn small danger', onclick: () => moderate(u, 'banned') }, 'Ban')] : h('button', { class: 'btn small', onclick: () => moderate(u, 'active') }, 'Restore'),
               isAdmin ? h('button', { class: 'btn small ghost', onclick: wrap(async () => { const r = await post(`/api/admin/users/${u.id}/reset-link`); modal('Password reset link', h('div', null, h('p', null, 'Give this one-hour link to the user:'), h('input', { readOnly: true, value: r.link, onfocus: (e) => e.target.select() }))); }) }, 'Reset link') : null,
+              isAdmin && (u.role !== 'admin' || state.user.owner) ? h('button', { class: 'btn small danger', 'aria-label': 'Delete ' + u.username, onclick: () => deleteUser(u) }, 'Delete') : null,
               isAdmin ? h('button', { class: 'btn small ghost', 'aria-label': 'Badges for ' + u.username, onclick: () => badgeEditor(u, load) }, '\ud83c\udfc5 Badges' + (u.badges?.length ? ' (' + u.badges.length + ')' : '')) : null,
               isAdmin ? h('select', { 'aria-label': 'Role for ' + u.username, onchange: async (e) => { try { await post(`/api/admin/users/${u.id}/role`, { role: e.target.value }); toast('Role updated', 'success'); } catch (er) { toast(er.message, 'error'); load(); } } }, ['user', 'mod', 'admin'].map((r) => h('option', { value: r, selected: r === u.role }, r))) : null]))))))));
+      }
+      async function deleteUser(u) {
+        const reason = await promptBox('Delete ' + u.username + ' permanently?', 'Reason (shown in the audit log). This cannot be undone.'); if (reason == null) return;
+        try { await post(`/api/admin/users/${u.id}/delete`, { reason }); toast(u.username + ' was deleted', 'success'); load(); } catch (e) { toast(e.message, 'error'); }
       }
       async function moderate(u, status) {
         let reason = '', days;

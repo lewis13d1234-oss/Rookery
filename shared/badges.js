@@ -1,5 +1,5 @@
 // Community badges: given by the owner or an admin as a thank-you. They are NOT staff roles and carry no powers.
-// tone picks the colour: green (testing), orange (bugs), blue (community), purple (creative), gold (play), pink (fun)
+// Add new badges here with each release (see the project notes). tone picks the colour: green (testing), orange (bugs), blue (community), purple (creative), gold (play), pink (fun)
 export const BADGES = [
   { id: 'founder', icon: '🏛', name: 'Founding Member', tone: 'gold', desc: 'Was here at the very beginning.' },
   { id: 'tester', icon: '🧪', name: 'Tester', tone: 'green', desc: 'Helps test new features before everyone else.' },
@@ -29,6 +29,9 @@ export const BADGES = [
   { id: 'streak', icon: '🔥', name: 'On Fire', tone: 'pink', desc: 'Famous for long winning streaks.' },
   { id: 'gambit', icon: '♞', name: 'Gambit Lord', tone: 'pink', desc: 'Sacrifices material for the attack.' },
   { id: 'meme', icon: '😂', name: 'Meme Lord', tone: 'pink', desc: 'Keeps the community laughing.' },
+  { id: 'teamplayer', icon: '\ud83e\udd1d', name: 'Team Player', tone: 'blue', desc: 'Loves 2v2 team chess and plays well with teammates.' },
+  { id: 'variants', icon: '\ud83e\udded', name: 'Variant Explorer', tone: 'purple', desc: 'Tries every game mode: Chess960, King of the Hill, Three-check and more.' },
+  { id: 'chess960', icon: '\ud83c\udfb2', name: 'Chess960 Fan', tone: 'pink', desc: 'Loves shuffled starting positions.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));

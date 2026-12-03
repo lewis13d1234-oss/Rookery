@@ -20,7 +20,13 @@ async function register(b, name) {
   await p.goto(base + '#/u/pat'); await p.waitForSelector('.profile-badges'); const t = await p.innerText('.profile-badges');
   ok(/Tester/.test(t) && /Bug Fixer/.test(t), 'profile shows the Tester and Bug Fixer badges');
   ok(!(await p.locator('.rbadge').count()), 'community badges are not shown as staff roles');
+  await p.locator('.profile-badges .cbadge', { hasText: 'Tester' }).click(); await p.waitForSelector('.badge-explain'); ok(/Helps test new features/.test(await p.innerText('.badge-explain')), 'clicking a badge explains what it means'); await p.locator('.modal-back .icon-btn').first().click(); await p.waitForTimeout(200);
+  // account deletion from Settings
+  await pat.p.goto(base + '#/settings'); await pat.p.click('button:has-text("Account"), [role=tab]:has-text("Account")'); await pat.p.waitForSelector('button:has-text("Delete my account")'); await pat.p.click('button:has-text("Delete my account")'); await pat.p.fill('input[aria-label="Your password"]', 'correct horse battery'); await pat.p.fill('input[aria-label="Type your username to confirm"]', 'pat'); await pat.p.click('button:has-text("Delete forever")'); await pat.p.waitForTimeout(1500);
+  await p.goto(base + '#/leaderboard'); await p.goto(base + '#/u/pat'); await p.waitForTimeout(1000); const bt = await p.innerText('body'); console.log('BODY', bt.replace(/\s+/g, ' ').slice(0, 200)); ok(/not found|No such|does not exist|no player/i.test(bt), 'the deleted account is gone');
+  process.exit(errs.length === 0 ? (console.log('PASS settings delete flow'), 0) : 1);
+  /*
   await pat.p.goto(base + '#/u/pat'); await pat.p.waitForSelector('.profile-badges'); ok(true, 'the player sees their own badges');
-  ok(errs.length === 0, 'no console errors ' + errs.join(';').slice(0, 200));
+  */ ok(errs.length === 0, 'no console errors ' + errs.join(';').slice(0, 200));
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

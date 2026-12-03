@@ -224,6 +224,15 @@ try {
   r = await (new Client('b2')).api('POST', '/api/auth/login', { username: 'bob', password: 'hunter2hunter2' }); ok(r.status === 403, 'banned user cannot log in');
   r = await A.api('GET', '/api/admin/health'); ok(r.wsConnections >= 1 && r.uptimeSec >= 0, 'server health available');
 
+  // --- deleting accounts
+  r = await C.api('POST', '/api/me/delete', { password: 'wrong', confirm: 'carol' }); ok(r.status === 400, 'deleting needs the right password');
+  r = await C.api('POST', '/api/me/delete', { password: 'swordfish123', confirm: 'someone' }); ok(r.status === 400, 'deleting needs the username typed');
+  r = await A.api('POST', '/api/me/delete', { password: 'correct horse battery', confirm: 'alice' }); ok(r.status === 403, 'the owner account cannot be deleted');
+  r = await C.api('POST', '/api/me/delete', { password: 'swordfish123', confirm: 'Carol' }); ok(r.status === 200, 'a player can delete their own account');
+  r = await (new Client('c2')).api('POST', '/api/auth/login', { username: 'carol', password: 'swordfish123' }); ok(r.status === 401 || r.status === 400 || r.status === 404, 'a deleted account cannot log in');
+  r = await A.api('GET', '/api/users/carol'); ok(r.status === 404, 'a deleted player has no profile');
+  r = await A.api('POST', `/api/admin/users/${bobId}/delete`, { reason: 'test' }); ok(r.status === 200, 'an admin can delete another account');
+  r = await A.api('POST', `/api/admin/users/${bobId}/delete`, { reason: 'again' }); ok(r.status === 404, 'deleting twice reports no such user');
   // --- static + headers
   r = await fetch(base + '/'); ok(r.status === 200 && /default-src 'self'/.test(r.headers.get('content-security-policy')), 'static site served with CSP header');
   r = await fetch(base + '/shared/../server/db.js'); ok(r.status === 404 || r.status === 403 || !(await r.text()).includes('DatabaseSync'), 'path traversal blocked');

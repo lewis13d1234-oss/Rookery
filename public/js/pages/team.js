@@ -46,7 +46,7 @@ async function teamGame(root, ctx) {
   chatIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
   const navBtns = h('div', { class: 'nav-btns' }, [['⏮', () => goto(0)], ['◀', () => goto((viewPly ?? chess.ply) - 1)], ['▶', () => goto((viewPly ?? chess.ply) + 1)], ['⏭', () => goto(null)]].map(([t, f]) => h('button', { class: 'btn small', onclick: f, 'aria-label': 'Navigate moves' }, t)));
   const side = h('div', { class: 'side-panel' }, h('div', { class: 'card' }, h('p', { class: 'panel-title' }, '2v2 team chess'), seatsEl, status), banner, h('div', { class: 'card' }, h('p', { class: 'panel-title' }, 'Moves'), movesEl, navBtns), h('div', { class: 'card' }, actions),
-    h('div', { class: 'card chat' }, h('p', { class: 'panel-title' }, 'Team chat'), chatLog, h('div', { class: 'row' }, chatIn, h('button', { class: 'btn', onclick: sendChat }, 'Send'))));
+    h('div', { class: 'card team-chatbox' }, h('p', { class: 'panel-title' }, 'Team chat'), chatLog, h('div', { class: 'row' }, chatIn, h('button', { class: 'btn', onclick: sendChat }, 'Send'))));
   const topHolder = h('div'), botHolder = h('div'), col = h('div', { class: 'board-col' }, topHolder, boardHost, botHolder);
   root.append(h('div', { class: 'game-layout' }, col, side));
 

@@ -1,0 +1,4 @@
+To: rookerysupport@gmail.com
+Subject: Rookery test email
+
+This is a test email from your Rookery owner panel. If you can read it, password-reset and notification emails are being delivered.

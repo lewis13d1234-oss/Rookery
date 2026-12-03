@@ -23,6 +23,7 @@ async function user(b, name) {
   for (const [n, p] of [['White 1', W1], ['Black 2', B2]]) ok(/checkmate/.test(await p.innerText('.result-banner')), n + ' sees the checkmate result');
   ok(/Your team won/.test(await W2.innerText('.result-banner')) && /Your team lost/.test(await B1.innerText('.result-banner')), 'winners and losers are told correctly');
   await W1.fill('input[aria-label="Chat message"]', 'gg team'); await W1.press('input[aria-label="Chat message"]', 'Enter'); await W2.waitForFunction(() => /gg team/.test(document.querySelector('.chat-log')?.innerText || ''), null, { timeout: 4000 }).then(() => ok(true, 'team chat arrives'), () => ok(false, 'team chat arrives'));
+  { const card = await W1.locator('.team-chatbox').boundingBox(), inp = await W1.locator('.team-chatbox input').boundingBox(); ok(inp.y >= card.y && inp.y + inp.height <= card.y + card.height + 1, 'the chat box and its input sit inside the card'); }
   const all = U.flatMap((u) => u.errs); ok(all.length === 0, 'no console errors ' + all.join(';').slice(0, 300));
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();
