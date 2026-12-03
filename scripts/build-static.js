@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const P = (...a) => path.join(ROOT, ...a);
 const FILES = {
-  'shared/chess.js': 'shared/chess.js', 'shared/modes.js': 'shared/modes.js', 'shared/variants.js': 'shared/variants.js', 'shared/engine.js': 'shared/engine.js', 'shared/openings.js': 'shared/openings.js', 'shared/pgn.js': 'shared/pgn.js', 'data/lessons.js': 'data/lessons.js',
+  'shared/chess.js': 'shared/chess.js', 'shared/modes.js': 'shared/modes.js', 'shared/variants.js': 'shared/variants.js', 'shared/antiengine.js': 'shared/antiengine.js', 'shared/engine.js': 'shared/engine.js', 'shared/openings.js': 'shared/openings.js', 'shared/pgn.js': 'shared/pgn.js', 'data/lessons.js': 'data/lessons.js',
   'js/util.js': 'public/js/util.js', 'js/streak.js': 'public/js/streak.js', 'js/personas.js': 'public/js/personas.js', 'js/coach.js': 'public/js/coach.js', 'js/coach-lines.js': 'public/js/coach-lines.js', 'shared/coachcore.js': 'shared/coachcore.js', 'js/update-check.js': 'public/js/update-check.js', 'js/shortcuts.js': 'public/js/shortcuts.js', 'js/board.js': 'public/js/board.js', 'js/pieces.js': 'public/js/pieces.js', 'js/sound.js': 'public/js/sound.js', 'js/learn-common.js': 'public/js/learn-common.js', 'js/game-ui.js': 'public/js/game-ui.js',
   'js/engine-client.js': 'public/js/engine-client.js', 'js/api.js': 'public/js/api.js', 'js/engine-worker.js': 'public/js/engine-worker.js',
   'js/pages/computer.js': 'public/js/pages/computer.js', 'js/pages/editor.js': 'public/js/pages/editor.js', 'js/pages/support.js': 'public/js/pages/support.js', 'js/pages/about.js': 'public/js/pages/about.js', 'js/pages/botmatch.js': 'public/js/pages/botmatch.js', 'js/pages/puzzles.js': 'public/js/pages/puzzles.js', 'js/pages/learn.js': 'public/js/pages/learn.js', 'js/pages/openings.js': 'public/js/pages/openings.js', 'js/pages/analysis.js': 'public/js/pages/analysis.js',
@@ -65,7 +65,7 @@ function bundle(ids) {
 }
 const puzzles = fs.readFileSync(P('data/puzzles.json'), 'utf8').trim();
 const virtual = `__defs["data/puzzles.json"] = function (__req, __exports) { __exports.default = ${puzzles}; };\n`;
-const workerIds = ['shared/chess.js', 'shared/engine.js', 'js/engine-worker.js'];
+const workerIds = ['shared/chess.js', 'shared/engine.js', 'shared/antiengine.js', 'js/engine-worker.js'];
 const workerSrc = RUNTIME + bundle(workerIds).replace(/self\.onmessage/, 'self.onmessage') + `__req('js/engine-worker.js');\n`;
 const mainIds = Object.keys(FILES).map(idOf).filter((i) => i !== 'js/engine-worker.js');
 const esc = (s) => s.replace(/<\/(script)/gi, '<\\/$1');

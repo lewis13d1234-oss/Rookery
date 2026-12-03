@@ -36,6 +36,9 @@ const file = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   await p.click('.mode-seg button:has-text("King of the Hill")'); await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
   ok(/centre|d4, e4, d5 or e5/.test(await p.innerText('.side-panel')), 'King of the Hill: the rule reminder is shown');
   await clickMove(p, 'e2', 'e4'); await p.waitForTimeout(3500); ok((await p.locator('.moves').innerText()).trim().split(/\s+/).length >= 3, 'the computer answers in King of the Hill');
+  await p.goto('file://' + file + '#/support'); await p.goto('file://' + file + '#/play/computer'); await p.waitForSelector('.level');
+  await p.click('.mode-seg button:has-text("Antichess")'); await p.click('.level >> nth=2'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
+  await clickMove(p, 'e2', 'e4'); await p.waitForTimeout(3500); ok((await p.locator('.moves').innerText()).trim().split(/\s+/).length >= 3, 'the computer answers in Antichess');
   ok(errs.length === 0, 'no console errors ' + errs.join(';').slice(0, 300));
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

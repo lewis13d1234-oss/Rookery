@@ -1,4 +1,5 @@
 import { Chess, START_FEN } from '../shared/chess.js';
+import { antiPick } from '../shared/antiengine.js';
 import { variantPick } from '../shared/variants.js';
 import { chess960Back, chess960Fen, modeFen, MODES } from '../shared/modes.js';
 let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : (fail++, console.log('FAIL', n)); };
@@ -66,4 +67,12 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
   const pk = new Chess('8/P7/8/8/8/8/8/k6K w - - 0 1', 'anti'); ok(pk.move({ from: 'a7', to: 'a8', promotion: 'k' })?.san === 'a8=K', 'anti: object-form king promotion');
   const pu = new Chess('8/P7/8/8/8/8/8/k6K w - - 0 1', 'anti'); ok(pu.move('a7a8k')?.san === 'a8=K', 'anti: uci king promotion');
   ok(new Chess('8/P7/8/8/8/8/8/k6K w - - 0 1').move({ from: 'a7', to: 'a8', promotion: 'k' }) === null, 'standard chess still refuses a king promotion'); }
+// Antichess computer opponent: always legal, takes forced captures, beats a random mover
+{ let sd = 5; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let illegal = 0, wins = 0;
+  for (let gm = 0; gm < 10; gm++) { const g = new Chess(undefined, 'anti'); const cpu = gm % 2;
+    for (let i = 0; i < 300 && !g.status().over; i++) { if (g.turn === cpu) { const r = antiPick(g, 4, rr); if (!r || !g.move(r.move)) { illegal++; break; } } else { const l = g.moves(); g.move(l[Math.floor(rr() * l.length)]); } }
+    const st = g.status(); if (st.over && st.result !== '1/2-1/2' && (st.result === '1-0') === (cpu === 0)) wins++; }
+  ok(illegal === 0, 'anti engine: only legal moves'); ok(wins >= 8, 'anti engine beats a random mover (' + wins + '/10)');
+  const cap = new Chess('rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'anti'); ok(antiPick(cap, 3).move === 'e4d5', 'anti engine plays the only legal (forced) capture');
+  ok(antiPick(new Chess('k7/8/8/8/8/8/8/K7 w - - 0 1', 'anti'), 1) !== null, 'anti engine moves on a bare board'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);
