@@ -21,7 +21,8 @@ export function buildMessage({ from, name, to, subject, text }) {
 
 /** Resolves when the server accepted the message; rejects with a readable error otherwise. */
 export function sendSmtp(to, subject, text, env = process.env) {
-  const user = env.ROOKERY_SMTP_USER, pass = env.ROOKERY_SMTP_PASS, host = env.ROOKERY_SMTP_HOST || 'smtp.gmail.com', port = +env.ROOKERY_SMTP_PORT || 465;
+  const user = String(env.ROOKERY_SMTP_USER || '').trim(), pass = String(env.ROOKERY_SMTP_PASS || '').replace(/\s+/g, ''), // Google shows app passwords in groups of four; spaces are not part of them
+     host = env.ROOKERY_SMTP_HOST || 'smtp.gmail.com', port = +env.ROOKERY_SMTP_PORT || 465;
   const from = clean(env.ROOKERY_SMTP_FROM || user), secure = env.ROOKERY_SMTP_SECURE !== '0';
   to = clean(to); if (!isAddr(to) || !isAddr(from)) return Promise.reject(new Error('bad address'));
   const msg = buildMessage({ from, name: env.ROOKERY_SMTP_NAME || 'Rookery', to, subject, text });
@@ -40,7 +41,7 @@ export function sendSmtp(to, subject, text, env = process.env) {
       buf += d.toString('utf8'); let m;
       while ((m = /^(\d{3})([ -])[^\r\n]*\r\n/.exec(buf))) { // handle multi-line replies: act on the last line only
         const [line, code, more] = m; buf = buf.slice(line.length); if (more === '-') continue;
-        if (+code !== expect[step]) return finish(new Error(`SMTP ${code} at step ${step + 1}`));
+        if (+code !== expect[step]) return finish(new Error(`SMTP ${code} at step ${step + 1}` + (step === 2 ? ' (login refused: check the email address and that the password is a Gmail app password)' : '')));
         if (step === plan.length - 1) { send('QUIT'); sock.end(); return finish(); } plan[step++]();
       }
     });
