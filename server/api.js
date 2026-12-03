@@ -7,6 +7,7 @@ import { HttpError, bad, vText, vInt } from './security.js';
 import * as core from './core.js';
 import * as hub from './hub.js';
 import * as backup from './backup.js';
+import * as TEAM from './team.js';
 import { BADGE_IDS, sortBadges } from '../shared/badges.js';
 import { smtpConfigured, sendSmtp, brevoConfigured, sendBrevo, scriptConfigured, sendScript } from './mail.js';
 import * as G from './games.js';
@@ -55,7 +56,7 @@ function fullUser(u) {
 
 // ---------------------------------------------------------------- config
 const setting = (k, d = '') => q.get('SELECT value FROM settings WHERE key=?', k)?.value ?? d;
-export const applyModes = () => G.setModesOff(setting('modesOff', ''));
+export const applyModes = () => { const csv = setting('modesOff', ''); G.setModesOff(csv); TEAM.setOff(csv.split(',').includes('team')); };
 export const applyFilter = () => { try { S.configureFilter({ swears: setting('swears', 'off') === 'on', words: setting('badwords', '') }); } catch { /* table not ready yet; applied again after start-up */ } };
 const setSetting = (k, v) => q.run('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', k, String(v));
 // Build id = hash of everything the browser loads, so it changes only when the site really changes (not on every restart).
@@ -571,7 +572,7 @@ route('POST', '/api/owner/users/:name/kick', { auth: 'user' }, ({ user, params }
   needOwner(user); const t = userByName(params.name); if (t.id === user.id) throw bad('Not yourself'); q.run('DELETE FROM sessions WHERE user_id=?', t.id);
   let n = 0; for (const ws of hub.all) if (ws.user && ws.user.id === t.id) { try { ws.close(4000, 'signed out by the owner'); } catch {} n++; } audit(user, 'owner:kick', t.username); return { ok: true, connections: n };
 });
-const MODE_IDS = ['chess960', 'koth', '3check', 'anti'];
+const MODE_IDS = ['chess960', 'koth', '3check', 'anti', 'team'];
 function modesToday(since) {
   const out = {}; for (const r of q.all("SELECT variant v, COUNT(*) n FROM games WHERE variant IS NOT NULL AND created_at>? GROUP BY variant", since)) out[r.v] = r.n;
   out.chess960 = q.get("SELECT COUNT(*) n FROM games WHERE ai_level IS NULL AND variant IS NULL AND created_at>? AND start_fen NOT LIKE 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR %'", since).n;
@@ -584,7 +585,7 @@ route('POST', '/api/owner/mail-test', { auth: 'user' }, async ({ user }) => {
 });
 route('GET', '/api/owner/stats', { auth: 'user' }, ({ user }) => {
   needOwner(user); const c = (sql, ...a) => q.get(sql, ...a).n; const day = nowMs() - 864e5; let dbSize = 0; try { dbSize = fs.statSync(DB_PATH).size; } catch {}
-  return { build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signupsOpen: setting('signups', 'open') === 'open', swears: setting('swears', 'off') === 'on', badwords: setting('badwords', ''), mail: mailMode(), modesOff: setting('modesOff', '').split(',').filter(Boolean), modesToday: modesToday(day) };
+  return { build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, team: TEAM.stats(), seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signupsOpen: setting('signups', 'open') === 'open', swears: setting('swears', 'off') === 'on', badwords: setting('badwords', ''), mail: mailMode(), modesOff: setting('modesOff', '').split(',').filter(Boolean), modesToday: modesToday(day) };
 });
 route('POST', '/api/owner/settings', { auth: 'user' }, ({ user, body }) => {
   needOwner(user);

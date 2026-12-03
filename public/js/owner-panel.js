@@ -9,7 +9,7 @@ const remember = (o) => { try { localStorage.setItem(KEY, o ? 'open' : 'min'); }
 const sec = (title, openByDefault, ...kids) => { const d = h('details', { class: 'op-sec' }, h('summary', null, title), ...kids); d.open = (() => { try { const v = localStorage.getItem('rk_op_' + title); return v == null ? openByDefault : v === '1'; } catch { return openByDefault; } })(); d.addEventListener('toggle', () => { try { localStorage.setItem('rk_op_' + title, d.open ? '1' : '0'); } catch { /* ignore */ } }); return d; };
 const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 90 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
 let lookedUp = '';
-const MODES = [['chess960', '🎲 Chess960'], ['koth', '⛰ King of the Hill'], ['3check', '③ Three-check'], ['anti', '☠ Antichess']];
+const MODES = [['chess960', '🎲 Chess960'], ['koth', '⛰ King of the Hill'], ['3check', '③ Three-check'], ['anti', '☠ Antichess'], ['team', '🤝 2v2 team chess']];
 const TAG = { chess960: '🎲 960', koth: '⛰ KotH', '3check': '③ 3-check', anti: '☠ Anti' };
 
 async function render() {
@@ -45,7 +45,7 @@ async function render() {
   const modeRows = MODES.map(([id, label]) => h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !st.modesOff.includes(id), 'aria-label': label + ' available', onchange: (e) => { const off = new Set(st.modesOff); e.target.checked ? off.delete(id) : off.add(id); run(() => post('/api/owner/settings', { modesOff: [...off] }), 'Game modes saved')(); } }), h('span', null, `${label} `), h('span', { class: 'muted' }, `${st.modesToday[id] || 0} today`)));
   const stat = (k, v) => h('div', { class: 'op-stat' }, h('b', null, String(v)), h('span', null, k));
   body.append(
-    h('div', { class: 'op-stats' }, stat('online', st.online), stat('live games', st.liveGames), stat('players', st.users), stat('new today', st.newToday), stat('games today', st.gamesToday), stat('database', st.dbKB + ' KB')),
+    h('div', { class: 'op-stats' }, stat('online', st.online), stat('live games', st.liveGames), stat('2v2 tables', st.team ? `${st.team.open} open \u00b7 ${st.team.live} live` : '0'), stat('players', st.users), stat('new today', st.newToday), stat('games today', st.gamesToday), stat('database', st.dbKB + ' KB')),
     h('p', { class: 'muted small' }, `Version ${st.build} · up ${st.uptimeMin} min · backup ${st.backup.enabled ? (st.backup.error ? 'ERROR' : st.backup.last ? 'saved ' + ago(Date.parse(st.backup.last)) : 'on, waiting') : 'off'} · email ${st.mail === 'smtp' || st.mail === 'brevo' || st.mail === 'gmail' ? 'sending' : st.mail === 'webhook' ? 'via webhook' : 'NOT delivered'}`),
     st.mail === 'outbox' ? h('p', { class: 'small', role: 'alert', style: { color: 'var(--danger, #c0392b)' } }, 'Emails (including password resets) are not being delivered. Add ROOKERY_SMTP_USER and ROOKERY_SMTP_PASS in Render.') : null,
     sec('Games in progress', true, ...games, h('label', { class: 'row small' }, unrated, h('span', null, 'Forced results keep ratings')),

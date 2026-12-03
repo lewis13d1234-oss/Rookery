@@ -7,7 +7,7 @@ import { state, get, post, refreshMe, loadPrefs, applyPrefs, setPrefs, connectWs
 for (const m of ['append', 'prepend']) { const orig = Element.prototype[m]; Element.prototype[m] = function (...n) { return orig.apply(this, n.filter((x) => x != null && x !== false)); }; }
 
 const ROUTES = [
-  ['/', 'home'], ['/play', 'play'], ['/watch', 'play', 'watch'], ['/play/computer', 'computer'], ['/play/local', 'local'], ['/game/:id', 'game'], ['/join/:code', 'game', 'join'],
+  ['/', 'home'], ['/play', 'play'], ['/watch', 'play', 'watch'], ['/play/computer', 'computer'], ['/play/local', 'local'], ['/team', 'team'], ['/team/:id', 'team'], ['/game/:id', 'game'], ['/join/:code', 'game', 'join'],
   ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
   ['/analysis', 'analysis'], ['/editor', 'editor'], ['/support', 'support'], ['/about', 'about'], ['/botmatch', 'botmatch'], ['/analysis/:id', 'analysis'], ['/u/:name', 'profile'], ['/leaderboard', 'leaderboard'],
   ['/friends', 'social', 'friends'], ['/messages', 'social', 'messages'], ['/messages/:name', 'social', 'messages'],

@@ -7,6 +7,7 @@ import { startBackups, flush } from './backup.js';
 import * as S from './security.js';
 import * as hub from './hub.js';
 import * as G from './games.js';
+import * as T from './team.js';
 import './tournaments.js';
 import { routes, applyFilter, applyModes } from './api.js';
 
@@ -122,10 +123,10 @@ wss.on('connection', (ws) => {
     if (m.t === 'ping') return hub.send(ws, { t: 'pong', serverNow: Date.now(), c: m.c });
     try {
       if (ws.user) { const fresh = q.get('SELECT status, suspended_until FROM users WHERE id=?', ws.user.id); ws.user.status = S.checkStanding({ ...ws.user, ...fresh }).status; }
-      G.handle(ws, m);
+      if (m.t.startsWith('team_')) T.handle(ws, m); else G.handle(ws, m);
     } catch (e) { hub.send(ws, { t: 'error', error: e.message, ref: m.t, id: m.id }); }
   });
-  ws.on('close', () => { hub.removeClient(ws); G.onClose(ws); if (ws.user && !hub.isOnline(ws.user.id)) broadcastPresence(ws.user.id, false); });
+  ws.on('close', () => { hub.removeClient(ws); G.onClose(ws); T.onClose(ws); if (ws.user && !hub.isOnline(ws.user.id)) broadcastPresence(ws.user.id, false); });
   ws.on('error', () => {});
 });
 function broadcastPresence(uid, online) {
