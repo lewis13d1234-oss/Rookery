@@ -17,14 +17,14 @@ export const sqFromName = (n) => {
 };
 
 // move int: from(7) | to(7)<<7 | promo(3)<<14 | flags<<17
-const F_CAP = 1, F_EP = 2, F_KS = 4, F_QS = 8, F_DBL = 16;
+const F_CAP = 1, F_EP = 2, F_KS = 4, F_QS = 8, F_DBL = 16, F_DROP = 32; // a drop (Crazyhouse) has from === to and the dropped piece type in the promo field
 export const mFrom = (m) => m & 127;
 export const mTo = (m) => (m >> 7) & 127;
 export const mPromo = (m) => (m >> 14) & 7;
 export const mFlags = (m) => m >> 17;
 export const mkMove = (from, to, promo = 0, flags = 0) => from | (to << 7) | (promo << 14) | (flags << 17);
 export const isCapture = (m) => (m >> 17) & (F_CAP | F_EP);
-export { F_CAP, F_EP, F_KS, F_QS, F_DBL };
+export { F_CAP, F_EP, F_KS, F_QS, F_DBL, F_DROP };
 
 const KNIGHT_OFFS = [-33, -31, -18, -14, 14, 18, 31, 33];
 const KING_OFFS = [-17, -16, -15, -1, 1, 15, 16, 17];
@@ -49,6 +49,8 @@ const zCastLo = new Int32Array(16), zCastHi = new Int32Array(16);
 for (let i = 0; i < 16; i++) { zCastLo[i] = rnd(); zCastHi[i] = rnd(); }
 const zEpLo = new Int32Array(8), zEpHi = new Int32Array(8);
 for (let i = 0; i < 8; i++) { zEpLo[i] = rnd(); zEpHi[i] = rnd(); }
+const zPLo = new Int32Array(16 * 24), zPHi = new Int32Array(16 * 24); // Crazyhouse pockets: (coloured piece, count)
+for (let i = 0; i < zPLo.length; i++) { zPLo[i] = rnd(); zPHi[i] = rnd(); }
 
 const MAXPLY = 2048;
 const HILL = new Set([0x33, 0x34, 0x43, 0x44]); // d4 e4 d5 e5 on the 0x88 board
@@ -59,6 +61,7 @@ export class Chess {
     this.kings = [4, 116];
     this.cm = new Int8Array(128).fill(15); this.rk = [[7, 0], [119, 112]]; this.c960 = false;
     this.variant = variant; this.checks = [0, 0]; this.chkStack = [];
+    this.pk = [new Int8Array(8), new Int8Array(8)]; this.pm = new Uint8Array(128); this.sPmCap = new Uint8Array(MAXPLY); // Crazyhouse pockets, promoted-piece marks
     this.sM = new Int32Array(MAXPLY); this.sCap = new Int8Array(MAXPLY);
     this.sCast = new Int8Array(MAXPLY); this.sEp = new Int16Array(MAXPLY);
     this.sHalf = new Int16Array(MAXPLY); this.sLo = new Int32Array(MAXPLY); this.sHi = new Int32Array(MAXPLY);
@@ -71,15 +74,20 @@ export class Chess {
   load(fen) {
     const parts = String(fen).trim().split(/\s+/);
     if (parts.length < 4) throw new Error('Invalid FEN: need at least 4 fields');
-    const rows = parts[0].split('/');
+    let placement = parts[0], pocketStr = '';
+    const pbr = /\[([^\]]*)\]/.exec(placement); if (pbr) { pocketStr = pbr[1]; placement = placement.replace(pbr[0], ''); }
+    const rows = placement.split('/');
+    if (rows.length === 9) pocketStr = rows.pop(); // the other common notation: pockets as a ninth "rank"
     if (rows.length !== 8) throw new Error('Invalid FEN: need 8 ranks');
-    const b = new Int8Array(128);
+    const b = new Int8Array(128), pm = new Uint8Array(128), pk = [new Int8Array(8), new Int8Array(8)];
+    for (const ch of pocketStr) { const t = TYPE_CHARS.indexOf(ch.toLowerCase()); if (t < 1 || t > 5) { if (ch === '-') continue; throw new Error('Invalid FEN: pocket'); } pk[ch === ch.toLowerCase() ? 1 : 0][t]++; }
     const kings = [-1, -1];
     const counts = [0, 0];
     for (let r = 0; r < 8; r++) {
       let f = 0;
       for (const ch of rows[r]) {
         if (ch >= '1' && ch <= '8') { f += +ch; continue; }
+        if (ch === '~') { if (f > 0) pm[(7 - r) * 16 + f - 1] = 1; continue; } // promoted piece (Crazyhouse)
         const lower = ch.toLowerCase();
         const t = TYPE_CHARS.indexOf(lower);
         if (t < 1 || f > 7) throw new Error('Invalid FEN: bad piece placement');
@@ -94,7 +102,7 @@ export class Chess {
     }
     if ((kings[0] < 0 || kings[1] < 0) && this.variant !== 'anti') throw new Error('Invalid FEN: both kings required');
     if (parts[1] !== 'w' && parts[1] !== 'b') throw new Error('Invalid FEN: side to move');
-    this.b = b; this.kings = kings;
+    this.b = b; this.kings = kings; this.pm = pm; this.pk = pk;
     this.turn = parts[1] === 'w' ? 0 : 1;
     let c = 0, shredder = false;
     const cs = parts[2];
@@ -189,6 +197,10 @@ export class Chess {
       }
       if (empty) s += empty;
       if (r) s += '/';
+    }
+    if (this.variant === 'zh') { // promoted pieces are marked with ~ and the pockets follow in [ ]
+      s = ''; for (let r = 7; r >= 0; r--) { let empty = 0; for (let f = 0; f < 8; f++) { const sq = r * 16 + f, p = this.b[sq]; if (!p) { empty++; continue; } if (empty) { s += empty; empty = 0; } const ch = TYPE_CHARS[p & 7]; s += (p >> 3) ? ch : ch.toUpperCase(); if (this.pm[sq]) s += '~'; } if (empty) s += empty; if (r) s += '/'; }
+      s += '['; for (const col of [0, 1]) for (let t = 5; t >= 1; t--) s += (col ? TYPE_CHARS[t] : TYPE_CHARS[t].toUpperCase()).repeat(this.pk[col][t]); s += ']';
     }
     let c = '';
     if (this.c960) {
@@ -303,6 +315,7 @@ export class Chess {
 
   // ---------- make / unmake ----------
   make(m) {
+    if ((m >> 17) & F_DROP) return this.dropMake(m);
     const b = this.b, us = this.turn, i = this.ply;
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
     const pc = b[from];
@@ -340,7 +353,32 @@ export class Chess {
     if (us === 1) this.full++;
     this.hLo = lo; this.hHi = hi;
     this.ply = i + 1;
+    if (this.variant === 'zh') this.zhMake(from, to, promo, fl, us, cap, i);
     this.setKey(i + 1);
+  }
+
+  /** Crazyhouse bookkeeping after an ordinary move: captured pieces go to the capturer's pocket (promoted ones as pawns). */
+  zhMake(from, to, promo, fl, us, cap, i) {
+    const pm = this.pm;
+    if (cap) { this.sPmCap[i] = (fl & F_EP) ? 0 : pm[to]; this.pkAdd(us, (fl & F_EP) || pm[to] ? P : cap & 7, 1); } else this.sPmCap[i] = 0;
+    const mv = pm[from]; pm[from] = 0; pm[to] = promo ? 1 : mv;
+  }
+
+  pkAdd(c, t, d) {
+    const a = this.pk[c], o = a[t], n = o + d, base = ((c << 3) | t) * 24;
+    if (o > 0) { this.hLo ^= zPLo[base + Math.min(o, 23)]; this.hHi ^= zPHi[base + Math.min(o, 23)]; }
+    if (n > 0) { this.hLo ^= zPLo[base + Math.min(n, 23)]; this.hHi ^= zPHi[base + Math.min(n, 23)]; }
+    a[t] = n;
+  }
+
+  dropMake(m) {
+    const us = this.turn, i = this.ply, to = (m >> 7) & 127, t = (m >> 14) & 7, pc = t | (us << 3);
+    this.sM[i] = m; this.sCast[i] = this.castling; this.sEp[i] = this.ep; this.sHalf[i] = this.half; this.sLo[i] = this.hLo; this.sHi[i] = this.hHi; this.sCap[i] = 0; this.sPmCap[i] = 0;
+    this.b[to] = pc; this.pm[to] = 0;
+    this.hLo ^= zLo[pc * 128 + to] ^ zSideLo; this.hHi ^= zHi[pc * 128 + to] ^ zSideHi;
+    this.pkAdd(us, t, -1);
+    this.ep = -1; this.half = 0; this.turn = us ^ 1; if (us === 1) this.full++;
+    this.ply = i + 1; this.setKey(i + 1);
   }
 
   unmake() {
@@ -353,7 +391,13 @@ export class Chess {
       return;
     }
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
+    if (fl & F_DROP) { b[to] = 0; this.pk[us][promo]++; this.castling = this.sCast[i]; this.ep = this.sEp[i]; this.half = this.sHalf[i]; this.hLo = this.sLo[i]; this.hHi = this.sHi[i]; if (us === 1) this.full--; return; }
     const cap = this.sCap[i];
+    if (this.variant === 'zh') { // undo the pocket / promoted-mark bookkeeping first (it reads the board as the move left it)
+      const pm = this.pm, was = promo ? 0 : pm[to];
+      if (cap) this.pk[us][(fl & F_EP) || this.sPmCap[i] ? P : cap & 7]--;
+      pm[from] = was; pm[to] = this.sPmCap[i];
+    }
     let pc = b[to];
     if (fl & (F_KS | F_QS)) {
       const rt = fl & F_KS ? to - 1 : to + 1, rf = this.rk[us][fl & F_KS ? 0 : 1];
@@ -396,9 +440,28 @@ export class Chess {
     return caps.length ? caps : all;
   }
 
+  /** Pseudo-legal moves; in Crazyhouse this includes drops from the side to move's pocket. */
+  pseudo() {
+    const out = this.gen([]);
+    if (this.variant === 'zh') {
+      const pk = this.pk[this.turn];
+      for (let t = 1; t <= 5; t++) if (pk[t] > 0) for (let sq = 0; sq < 128; sq++) { if ((sq & 0x88) || this.b[sq]) continue; if (t === P && ((sq >> 4) === 0 || (sq >> 4) === 7)) continue; out.push(mkMove(sq, sq, t, F_DROP)); }
+    }
+    return out;
+  }
+
+  /** Crazyhouse: the pieces each side can drop, e.g. {w:{p:1,n:0,b:0,r:0,q:0}, b:{...}} */
+  pockets() { const o = { w: {}, b: {} }; for (let t = 1; t <= 5; t++) { o.w[TYPE_CHARS[t]] = this.pk[0][t]; o.b[TYPE_CHARS[t]] = this.pk[1][t]; } return o; }
+
+  /** Squares where the side to move could drop a piece of this type ('p','n','b','r','q'). */
+  dropTargets(type) {
+    const t = TYPE_CHARS.indexOf(String(type).toLowerCase()); if (t < 1 || t > 5) return [];
+    return this.legalMoves().filter((m) => (m >> 17) & F_DROP && ((m >> 14) & 7) === t).map((m) => sqName((m >> 7) & 127));
+  }
+
   legalMoves() {
     if (this.variant === 'anti') return this.antiMoves();
-    const pseudo = this.gen([]), res = [];
+    const pseudo = this.pseudo(), res = [];
     for (let i = 0; i < pseudo.length; i++) {
       if (this.makeLegal(pseudo[i])) { this.unmake(); res.push(pseudo[i]); }
     }
@@ -407,7 +470,7 @@ export class Chess {
 
   hasLegalMove() {
     if (this.variant === 'anti') return this.antiMoves().length > 0;
-    const pseudo = this.gen([]);
+    const pseudo = this.pseudo();
     for (let i = 0; i < pseudo.length; i++) {
       if (this.makeLegal(pseudo[i])) { this.unmake(); return true; }
     }
@@ -431,7 +494,8 @@ export class Chess {
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
     const pc = this.b[from], t = pc & 7;
     let s;
-    if (fl & F_KS) s = 'O-O';
+    if (fl & F_DROP) s = PIECE_LETTERS[promo] + '@' + sqName(to);
+    else if (fl & F_KS) s = 'O-O';
     else if (fl & F_QS) s = 'O-O-O';
     else if (t === P) {
       s = (fl & F_CAP) ? FILES[from & 7] + 'x' : '';
@@ -465,6 +529,8 @@ export class Chess {
       const flag = s === 'O-O' ? F_KS : F_QS;
       return legal.find((m) => (m >> 17) & flag) || 0;
     }
+    const dm = /^([PNBRQ])@([a-h][1-8])$/.exec(s);
+    if (dm) return legal.find((m) => (m >> 17) & F_DROP && ((m >> 14) & 7) === PIECE_LETTERS.indexOf(dm[1]) && ((m >> 7) & 127) === sqFromName(dm[2])) || 0;
     const mt = /^([NBRQK])?([a-h])?([1-8])?(x|-)?([a-h][1-8])(?:=?([NBRQK]))?$/.exec(s);
     if (!mt) return 0;
     const type = mt[1] ? PIECE_LETTERS.indexOf(mt[1]) : P;
@@ -484,6 +550,8 @@ export class Chess {
 
   parseUci(u) {
     if (typeof u !== 'string' || u.length < 4) return 0;
+    const dm = /^([PNBRQpnbrq])@([a-h][1-8])$/.exec(u);
+    if (dm) return this.parseSan(dm[1].toUpperCase() + '@' + dm[2]);
     const from = sqFromName(u.slice(0, 2)), to = sqFromName(u.slice(2, 4));
     if (from < 0 || to < 0) return 0;
     const promo = u[4] ? 'nbrqk'.indexOf(u[4].toLowerCase()) + 2 : 0;
@@ -494,7 +562,7 @@ export class Chess {
   /** Finds the legal move from->to. Castling also matches king-takes-own-rook (the Chess960 way to write it). */
   findMove(from, to, promo = 0) {
     const legal = this.legalMoves();
-    const plain = legal.find((m) => (m & 127) === from && ((m >> 7) & 127) === to && ((m >> 14) & 7) === promo && !(m >> 17 & (F_KS | F_QS)));
+    const plain = legal.find((m) => (m & 127) === from && ((m >> 7) & 127) === to && ((m >> 14) & 7) === promo && !(m >> 17 & (F_KS | F_QS | F_DROP)));
     if (plain) return plain;
     const us = this.turn;
     return legal.find((m) => {
@@ -505,12 +573,14 @@ export class Chess {
 
   uciOf(m) {
     const p = (m >> 14) & 7, fl = m >> 17;
+    if (fl & F_DROP) return PIECE_LETTERS[p] + '@' + sqName((m >> 7) & 127);
     if (this.c960 && (fl & (F_KS | F_QS))) return sqName(m & 127) + sqName(this.rk[(m & 127) < 16 ? 0 : 1][fl & F_KS ? 0 : 1]);
     return sqName(m & 127) + sqName((m >> 7) & 127) + (p ? TYPE_CHARS[p] : '');
   }
 
   describe(m, san) {
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
+    if (fl & F_DROP) return { color: this.turn ? 'b' : 'w', from: sqName(to), to: sqName(to), piece: TYPE_CHARS[promo], san, flags: 'd', drop: true, lan: this.uciOf(m) };
     const pc = this.b[from];
     const captured = (fl & F_EP) ? P : (fl & (F_KS | F_QS)) ? 0 : (this.b[to] & 7) || 0;
     const flags = (fl & F_CAP ? 'c' : '') + (fl & F_EP ? 'e' : '') + (fl & F_KS ? 'k' : '') + (fl & F_QS ? 'q' : '') +
@@ -528,7 +598,7 @@ export class Chess {
   moves({ verbose = false, square = null } = {}) {
     const legal = this.legalMoves();
     let list = legal;
-    if (square) { const sq = sqFromName(square); list = legal.filter((m) => (m & 127) === sq); }
+    if (square) { const sq = sqFromName(square); list = legal.filter((m) => (m & 127) === sq && !((m >> 17) & F_DROP)); }
     return list.map((m) => { const san = this.sanOf(m, legal); return verbose ? this.describe(m, san) : san; });
   }
 
@@ -536,7 +606,7 @@ export class Chess {
   targets(square) {
     const sq = sqFromName(square), out = new Set();
     for (const m of this.legalMoves()) {
-      if ((m & 127) !== sq) continue;
+      if ((m & 127) !== sq || ((m >> 17) & F_DROP)) continue;
       const fl = m >> 17, to = (m >> 7) & 127;
       if (to !== sq) out.add(sqName(to));
       if (this.c960 && (fl & (F_KS | F_QS))) out.add(sqName(this.rk[this.turn][fl & F_KS ? 0 : 1]));
@@ -550,6 +620,7 @@ export class Chess {
     if (typeof arg === 'string') {
       m = this.parseSan(arg);
       if (!m && /^[a-h][1-8][a-h][1-8][nbrqkNBRQK]?$/.test(arg)) m = this.parseUci(arg.toLowerCase());
+      if (!m && /^[PNBRQpnbrq]@[a-h][1-8]$/.test(arg)) m = this.parseUci(arg);
     } else if (arg && arg.from && arg.to) {
       const promo = arg.promotion ? 'nbrqk'.indexOf(String(arg.promotion).toLowerCase()) + 2 : 0;
       const from = sqFromName(arg.from), to = sqFromName(arg.to);
@@ -575,7 +646,7 @@ export class Chess {
   }
 
   history() { return this.sans.slice(0, this.ply); }
-  historyUci() { const r = []; const g = new Chess(this.startFen); for (let i = 0; i < this.ply; i++) { r.push(g.uciOf(this.sM[i])); g.make(this.sM[i]); } return r; }
+  historyUci() { const r = []; const g = new Chess(this.startFen, this.variant); for (let i = 0; i < this.ply; i++) { r.push(g.uciOf(this.sM[i])); g.make(this.sM[i]); } return r; }
 
   get(square) {
     const p = this.b[sqFromName(square)];
