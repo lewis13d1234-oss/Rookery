@@ -38,12 +38,12 @@ function game(root, o) {
   const top = h('div'), bot = h('div');
   root.append(h('div', { class: 'game-layout' }, h('div', { class: 'board-col' }, top, host, bot), h('div', { class: 'side-panel' }, h('div', { class: 'card' }, turnEl, h('div', { class: 'muted small' }, o.initial ? `Clock ${o.initial / 60}+${o.inc}` : 'No clock')), banner, h('div', { class: 'card' }, h('div', { class: 'panel-title' }, 'Moves'), movesEl), h('div', { class: 'card' }, actions))));
   const strips = () => { clear(top); clear(bot); const bottom = board.o.orientation, topc = bottom === 'w' ? 'b' : 'w'; top.append(strip(topc, topClock)); bot.append(strip(bottom, botClock)); };
-  board = new Board(host, { orientation: 'w', set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: 'w', legalTargets: (sq) => chess.targets(sq), onMove: onUser });
+  board = new Board(host, { kingPromo: chess.variant === 'anti', orientation: 'w', set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: 'w', legalTargets: (sq) => chess.targets(sq), onMove: onUser });
   strips();
-  const fenAt = (n) => { const g = new Chess(o.startFen || START_FEN); chess.history().slice(0, n).forEach((s) => g.move(s)); return g.fen(); };
+  const fenAt = (n) => { const g = new Chess(o.startFen || START_FEN, chess.variant); chess.history().slice(0, n).forEach((s) => g.move(s)); return g.fen(); };
   const goto = (n) => { viewPly = n == null || n >= chess.ply ? null : Math.max(0, n); refresh(false); };
   function refresh(animate = true) {
-    const fen = viewPly == null ? chess.fen() : fenAt(viewPly); const hist = chess.history(), uci = chess.historyUci(), li = (viewPly ?? hist.length) - 1; const g = new Chess(fen);
+    const fen = viewPly == null ? chess.fen() : fenAt(viewPly); const hist = chess.history(), uci = chess.historyUci(), li = (viewPly ?? hist.length) - 1; const g = new Chess(fen, chess.variant);
     board.setPosition(fen, { lastMove: li >= 0 ? [uci[li].slice(0, 2), uci[li].slice(2, 4)] : null, check: g.inCheck() ? board.kingSquare(g.turnColor()) : null, animate });
     board.setInteractive(!over && viewPly == null, chess.turnColor()); moveList(movesEl, hist, viewPly ?? hist.length, goto);
     turnEl.textContent = over ? 'Game over' : `${nm(chess.turnColor())} to move`; if (chess.variant === '3check') turnEl.textContent += ` \u00b7 checks W ${chess.checks[0]}/3, B ${chess.checks[1]}/3`; else if (chess.variant === 'koth') turnEl.textContent += ' \u00b7 king to the centre wins'; else if (chess.variant === 'anti') turnEl.textContent += ' \u00b7 lose all your pieces to win'; drawActions();

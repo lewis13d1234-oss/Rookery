@@ -28,7 +28,7 @@ export default async function game(root, ctx) {
     const strip = (c, clk) => { const p = pl(c); return playerStrip(p.id ? avatar({ username: p.name, avatar: p.avatar }, 34) : h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' }, 'aria-hidden': 'true' }, '\ud83e\udd16'), p.id ? h('span', null, userLink(p.name), p.badge ? [' ', roleBadge(p.badge)] : null) : h('span', null, p.name), p.rating ? `(${p.rating})` : '', clk); };
     clear(topHolder); clear(botHolder); topStrip = strip(top, topClock); botStrip = strip(o, botClock); topHolder.append(topStrip); botHolder.append(botStrip);
     topClock.dataset.c = top; botClock.dataset.c = o;
-    if (!board) board = new Board(boardHost, { orientation: o, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: false, legalTargets: (sq) => chess.targets(sq), onMove: onUserMove });
+    if (!board) board = new Board(boardHost, { kingPromo: chess.variant === 'anti', orientation: o, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: false, legalTargets: (sq) => chess.targets(sq), onMove: onUserMove });
     else board.setOrientation(o);
   }
   async function onUserMove(from, to, promo) {
@@ -44,7 +44,7 @@ export default async function game(root, ctx) {
   function refresh(animate = true) {
     const fen = viewPly == null ? chess.fen() : fenAt(viewPly); const hist = chess.history();
     const ucis = G.uci; const lastIdx = (viewPly ?? hist.length) - 1; const lm = lastIdx >= 0 && ucis[lastIdx] ? [ucis[lastIdx].slice(0, 2), ucis[lastIdx].slice(2, 4)] : null;
-    const gg = new Chess(fen);
+    const gg = new Chess(fen, chess.variant);
     board.setPosition(fen, { lastMove: lm, check: gg.inCheck() ? board.kingSquare(gg.turnColor()) : null, animate });
     board.setInteractive(canMove(), mine() || 'w'); board.o.movableColor = mine() || 'w';
     board.o.canPremove = !!G && G.status === 'active' && !spectating && !!mine() && viewPly == null && chess.turnColor() !== mine() && state.prefs.premove !== false;
@@ -55,7 +55,7 @@ export default async function game(root, ctx) {
     botStrip.caps.textContent = mkCap(o); topStrip.caps.textContent = mkCap(o === 'w' ? 'b' : 'w');
     drawActions(); paintClocks();
   }
-  function fenAt(n) { const g = new Chess(G.startFen); const hs = chess.history(); for (let i = 0; i < n && i < hs.length; i++) g.move(hs[i]); return g.fen(); }
+  function fenAt(n) { const g = new Chess(G.startFen, chess.variant); const hs = chess.history(); for (let i = 0; i < n && i < hs.length; i++) g.move(hs[i]); return g.fen(); }
   function goto(n) { const len = chess.ply; if (n == null || n >= len) viewPly = null; else viewPly = Math.max(0, n); refresh(false); }
   function paintClocks() {
     if (!G) return; const now = serverNow(); const c = [...clocks];

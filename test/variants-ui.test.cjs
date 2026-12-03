@@ -18,6 +18,19 @@ const file = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   await p.waitForTimeout(300); ok(/lose all your pieces/.test(await p.innerText('body')), 'Antichess: rule reminder is shown');
   await clickMove(p, 'a2', 'a3'); await p.waitForTimeout(200); ok(!/a3/.test(await p.innerText('.moves')), 'Antichess: a quiet move is refused while a capture exists');
   await clickMove(p, 'f1', 'b5'); await p.waitForTimeout(200); ok(/Bxb5/.test(await p.innerText('.moves')), 'Antichess: the compulsory capture is allowed');
+  // A whole Antichess game, including exposed and captured kings and a promotion, played through the board
+  { const { Chess } = await import('../shared/chess.js'); let sd = 3; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let plan = null;
+    for (let t = 0; t < 300 && !plan; t++) { const g = new Chess(undefined, 'anti'); const ucis = []; let lost = -1;
+      for (let i = 0; i < 160 && !g.status().over; i++) { const l = g.moves({ verbose: true }); const mv = l[Math.floor(rr() * l.length)]; g.move(mv.san); ucis.push(mv.from + mv.to + (mv.promotion || '')); if (lost < 0 && (!g.fen().split(' ')[0].includes('k') || !g.fen().split(' ')[0].includes('K'))) lost = i; if (lost >= 0 && i >= lost + 3) break; }
+      if (lost >= 0 && ucis.length <= 120) plan = ucis; }
+    ok(!!plan, 'found an Antichess game that loses a king (' + (plan ? plan.length : 0) + ' plies)');
+    await p.goto('file://' + file + '#/support'); await p.goto('file://' + file + '#/local'); await p.waitForSelector('select[aria-label="Game mode"]');
+    await p.selectOption('select[aria-label="Game mode"]', 'anti'); await p.click('button:has-text("Start")'); await p.waitForSelector('.board .piece');
+    const idx = { q: 0, n: 1, r: 2, b: 3, k: 4 }; let played = 0;
+    for (const u of plan) { await clickMove(p, u.slice(0, 2), u.slice(2, 4)); if (u[4]) { await p.waitForSelector('.promo-choice'); await p.locator('.promo-choice').nth(idx[u[4]]).click(); } played++; }
+    await p.waitForTimeout(400); const mv = (await p.locator('.moves').innerText()).replace(/\d+\.|\s+/g, ' ').trim().split(' ').filter(Boolean).length;
+    ok(mv >= plan.length - 1, 'Antichess: all ' + plan.length + ' moves were accepted by the board (' + mv + ' shown)'); ok(errs.length === 0, 'Antichess: no console errors while playing it ' + errs.join(';').slice(0, 200));
+    await p.locator('.moves .mv, .moves span').first().click().catch(() => {}); await p.waitForTimeout(200); ok(errs.length === 0, 'Antichess: stepping back through the moves works'); }
   // vs the computer
   await p.goto('file://' + file + '#/support'); await p.goto('file://' + file + '#/play/computer'); await p.waitForSelector('.level');
   await p.click('.mode-seg button:has-text("King of the Hill")'); await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');

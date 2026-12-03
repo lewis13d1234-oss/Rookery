@@ -54,4 +54,16 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
     for (let i = 0; i < 500 && !g.status().over; i++) { const l = g.moves(); const mv = g.move(l[Math.floor(r2() * l.length)]); if (!mv) { consistent = false; break; } }
     const st = g.status(); if (st.over && st.reason === 'antiwin') { ended++; if (g.legalMoves().length !== 0 || st.result !== (g.turn ? '0-1' : '1-0')) consistent = false; } }
   ok(ended >= 1 && consistent, 'anti: random games end with the side that has no moves winning (' + ended + ' ended)'); }
+// Antichess positions must survive a FEN round trip and a replay (kings can be exposed, captured or doubled by promotion)
+{ let sd = 21; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let bad = 0, kingless = 0, plies = 0;
+  for (let t = 0; t < 60; t++) { const g = new Chess(); g.variant = 'anti';
+    for (let i = 0; i < 250 && !g.status().over; i++) { const l = g.moves(); g.move(l[Math.floor(rr() * l.length)]); plies++;
+      let g2; try { g2 = new Chess(g.fen(), 'anti'); } catch { bad++; break; }
+      if (g2.fen() !== g.fen() || g2.moves().join() !== g.moves().join()) { bad++; break; } }
+    if (!g.fen().includes('k') || !g.fen().includes('K')) kingless++;
+    const re = new Chess(undefined, 'anti'); let good = true; for (const s of g.history()) if (!re.move(s)) { good = false; break; } if (!good || re.fen() !== g.fen()) bad++; }
+  ok(bad === 0, 'anti: every position reloads from its FEN and every game replays (' + plies + ' plies, ' + kingless + ' games lost a king)'); ok(kingless > 0, 'anti: the random games did capture kings');
+  const pk = new Chess('8/P7/8/8/8/8/8/k6K w - - 0 1', 'anti'); ok(pk.move({ from: 'a7', to: 'a8', promotion: 'k' })?.san === 'a8=K', 'anti: object-form king promotion');
+  const pu = new Chess('8/P7/8/8/8/8/8/k6K w - - 0 1', 'anti'); ok(pu.move('a7a8k')?.san === 'a8=K', 'anti: uci king promotion');
+  ok(new Chess('8/P7/8/8/8/8/8/k6K w - - 0 1').move({ from: 'a7', to: 'a8', promotion: 'k' }) === null, 'standard chess still refuses a king promotion'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

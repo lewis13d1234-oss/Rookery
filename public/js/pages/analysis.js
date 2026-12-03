@@ -35,13 +35,14 @@ export default async function analysis(root, ctx) {
   const side = h('div', { class: 'side-panel' }, headEl, h('div', { class: 'card' }, tb, tabEls.summary, tabEls.moves, navBtns), liveEl, importCard);
   root.append(h('h1', null, 'Game analysis'), h('div', { class: 'game-layout analysis-layout' }, h('div', { class: 'board-col fill' }, topStrip, h('div', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'stretch', gap: '8px' } }, h('div', { class: 'evalwrap' }, evalBar), h('div', { style: { flex: 1, minWidth: 0 } }, host)), botStrip, h('div', { class: 'card', style: { marginTop: '12px' } }, h('p', { class: 'panel-title' }, 'Evaluation graph'), graph, progress)), side));
   tabEls.moves.hidden = true;
-  board = new Board(host, { set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: 'both', legalTargets: (sq) => { const g = new Chess(fenAt(ply)); return g.targets(sq); }, onMove: userMove });
+  board = new Board(host, { set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: 'both', legalTargets: (sq) => { const g = mk(fenAt(ply)); return g.targets(sq); }, onMove: userMove });
 
   const fenAt = (n) => (G ? G.fens[Math.min(n, G.fens.length - 1)] : START_FEN);
+  const mk = (fen) => new Chess(fen, G?.anti ? 'anti' : null); // Antichess positions can lack a king or leave one exposed
   function setGame(parsed, headers = {}) {
-    const g = new Chess(parsed.fen || START_FEN); const fens = [g.fen()], ucis = [], sans = [];
+    const anti = headers.Variant === 'Antichess'; const g = new Chess(parsed.fen || START_FEN, anti ? 'anti' : null); const fens = [g.fen()], ucis = [], sans = [];
     for (const s of parsed.moves) { const mv = g.move(s); if (!mv) break; sans.push(mv.san); ucis.push(mv.lan); fens.push(g.fen()); }
-    G = { headers, moves: sans, ucis, fens, result: parsed.result || '*', start: parsed.fen || START_FEN }; ply = 0; res = []; runTok++; cancelEngine(); running = false;
+    board.o.kingPromo = anti; G = { anti, headers, moves: sans, ucis, fens, result: parsed.result || '*', start: parsed.fen || START_FEN }; ply = 0; res = []; runTok++; cancelEngine(); running = false;
     drawHead(); go(0); run();
   }
   function drawHead() {
@@ -63,7 +64,7 @@ export default async function analysis(root, ctx) {
   }
   function drawLiveHint() {
     clear(liveEl); if (!G || ply === 0) return; const r = res[ply]; const c = r?.cls;
-    if (c) { const [name, ico, col] = CLS[c]; const g = new Chess(fenAt(ply - 1)); const sanBest = r.prevBest ? (() => { try { return g.move(r.prevBest)?.san; } catch { return null; } })() : null;
+    if (c) { const [name, ico, col] = CLS[c]; const g = mk(fenAt(ply - 1)); const sanBest = r.prevBest ? (() => { try { return g.move(r.prevBest)?.san; } catch { return null; } })() : null;
       liveEl.append(h('div', { class: 'card move-card', style: { borderLeft: `4px solid ${col}` } }, h('strong', { style: { color: col } }, `${ico} ${G.moves[ply - 1]} — ${name}`), r.loss != null ? h('div', { class: 'muted small' }, `Win-chance change: ${r.loss > 0 ? '−' : '+'}${Math.abs(r.loss).toFixed(1)}%`) : null, sanBest && !['best', 'brilliant'].includes(c) ? h('div', { class: 'small' }, 'Better was ', h('strong', null, sanBest), '.') : null)); }
   }
   function drawGraph() {
@@ -78,12 +79,13 @@ export default async function analysis(root, ctx) {
     svg.addEventListener('click', (e) => { const r = svg.getBoundingClientRect(); go(Math.round(((e.clientX - r.left) / r.width) * (n - 1))); }); graph.append(svg);
   }
   async function run() {
+    if (G?.anti) { clear(sumEl); sumEl.append(h('div', { class: 'card muted' }, 'Engine analysis is not available for Antichess yet. You can still step through the game.')); return; }
     if (running || !G) return; running = true; const tok = ++runTok; const n = G.fens.length; clear(progress);
     const bar = h('div', { class: 'progress', style: { marginTop: '8px' } }, h('i', { style: { width: '0%' } })); const txt = h('div', { class: 'muted small' }, 'Analysing…'); progress.append(bar, txt, h('button', { class: 'btn small', onclick: () => { runTok++; cancelEngine(); running = false; txt.textContent = 'Analysis stopped.'; } }, 'Stop'));
     res = new Array(n);
     for (let i = 0; i < n; i++) {
       if (dead || tok !== runTok) return;
-      const g = new Chess(G.fens[i]); const turnW = g.turnColor() === 'w'; let r;
+      const g = mk(G.fens[i]); const turnW = g.turnColor() === 'w'; let r;
       if (g.isCheckmate()) r = { cp: -30000, mate: 0, best: null }; else if (!g.hasLegalMove() || g.isInsufficientMaterial()) r = { cp: 0, mate: null, best: null };
       else { try { const [dd, mt] = { quick: [9, 250], standard: [12, 800], deep: [16, 2500] }[depthSel?.value || 'standard']; const a = await analyse(G.fens[i], { depth: dd, movetime: mt }); r = { cp: a.score, mate: a.mate, best: a.move, pv: a.pv }; } catch { return; } }
       if (tok !== runTok) return;
@@ -104,18 +106,18 @@ export default async function analysis(root, ctx) {
     after.cls = cls; after.acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, loss)) - 3.1669));
   }
   function isSacrifice(i) { // moved piece lands where it can be captured by a cheaper piece, and the opponent's engine reply is that capture
-    const gb = new Chess(G.fens[i - 1]); const mv = gb.move(G.ucis[i - 1]); if (!mv || ['p', 'k'].includes(mv.piece) && !mv.captured) return false; const reply = res[i]?.best; if (!reply) return false;
-    const ga = new Chess(G.fens[i]); const rm = ga.move(reply); if (!rm || !rm.captured) return false; const given = VAL[rm.captured]; const won = mv.captured ? VAL[mv.captured] : 0; return rm.to === mv.to && given - won >= 3;
+    const gb = mk(G.fens[i - 1]); const mv = gb.move(G.ucis[i - 1]); if (!mv || ['p', 'k'].includes(mv.piece) && !mv.captured) return false; const reply = res[i]?.best; if (!reply) return false;
+    const ga = mk(G.fens[i]); const rm = ga.move(reply); if (!rm || !rm.captured) return false; const given = VAL[rm.captured]; const won = mv.captured ? VAL[mv.captured] : 0; return rm.to === mv.to && given - won >= 3;
   }
   function summarise() {
     clear(sumEl); const out = { w: [], b: [] }; const counts = { w: {}, b: {} }; const phases = { w: { opening: 0, middlegame: 0, endgame: 0 }, b: { opening: 0, middlegame: 0, endgame: 0 } }; const worst = [];
-    for (let i = 1; i < res.length; i++) { const r = res[i]; if (!r?.cls) continue; const c = r.mover; out[c].push(r.acc); counts[c][r.cls] = (counts[c][r.cls] || 0) + 1; if (['blunder', 'mistake', 'missed'].includes(r.cls)) { const g = new Chess(G.fens[i]); let mat = 0; for (const ch of G.fens[i].split(' ')[0]) if (VAL[ch.toLowerCase()]) mat += VAL[ch.toLowerCase()]; const ph = i <= 20 ? 'opening' : mat <= 26 ? 'endgame' : 'middlegame'; phases[c][ph]++; worst.push({ i, c, r }); } }
+    for (let i = 1; i < res.length; i++) { const r = res[i]; if (!r?.cls) continue; const c = r.mover; out[c].push(r.acc); counts[c][r.cls] = (counts[c][r.cls] || 0) + 1; if (['blunder', 'mistake', 'missed'].includes(r.cls)) { const g = mk(G.fens[i]); let mat = 0; for (const ch of G.fens[i].split(' ')[0]) if (VAL[ch.toLowerCase()]) mat += VAL[ch.toLowerCase()]; const ph = i <= 20 ? 'opening' : mat <= 26 ? 'endgame' : 'middlegame'; phases[c][ph]++; worst.push({ i, c, r }); } }
     const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0); const hd = G.headers;
     for (const c of ['w', 'b']) { const el = root.querySelector(`.acc[data-c="${c}"]`); if (el) el.textContent = `Accuracy ${mean(out[c]).toFixed(1)}%`; }
     const row = (k) => h('tr', null, h('td', null, h('span', { class: 'cls-dot', style: { background: CLS[k][2] } }), CLS[k][0]), h('td', { class: 'num' }, counts.w[k] || 0), h('td', { class: 'num' }, counts.b[k] || 0));
     sumEl.append(h('div', { class: 'grid-2' }, acc(hd.White || 'White', mean(out.w)), acc(hd.Black || 'Black', mean(out.b))), h('table', { class: 'table small' }, h('thead', null, h('tr', null, h('th', null, 'Move quality'), h('th', { class: 'num' }, 'White'), h('th', { class: 'num' }, 'Black'))), h('tbody', null, ['brilliant', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder', 'missed'].map(row))));
     worst.sort((a, b) => b.r.loss - a.r.loss); const key = worst.slice(0, 3);
-    if (key.length) { sumEl.append(h('h3', { style: { marginTop: '14px' } }, 'Key moments'), ...key.map((k) => { const g = new Chess(G.fens[k.i - 1]); const best = k.r.prevBest && g.move(k.r.prevBest)?.san; return h('div', { class: 'key-moment', onclick: () => go(k.i) }, h('strong', { style: { color: CLS[k.r.cls][2] } }, `${Math.ceil(k.i / 2)}${k.c === 'w' ? '.' : '...'} ${G.moves[k.i - 1]} ${CLS[k.r.cls][1]}`), h('span', { class: 'muted small' }, ` ${k.c === 'w' ? 'White' : 'Black'} ${CLS[k.r.cls][0].toLowerCase()}${best ? ` — ${best} was better` : ''}`)); })); }
+    if (key.length) { sumEl.append(h('h3', { style: { marginTop: '14px' } }, 'Key moments'), ...key.map((k) => { const g = mk(G.fens[k.i - 1]); const best = k.r.prevBest && g.move(k.r.prevBest)?.san; return h('div', { class: 'key-moment', onclick: () => go(k.i) }, h('strong', { style: { color: CLS[k.r.cls][2] } }, `${Math.ceil(k.i / 2)}${k.c === 'w' ? '.' : '...'} ${G.moves[k.i - 1]} ${CLS[k.r.cls][1]}`), h('span', { class: 'muted small' }, ` ${k.c === 'w' ? 'White' : 'Black'} ${CLS[k.r.cls][0].toLowerCase()}${best ? ` — ${best} was better` : ''}`)); })); }
     const tips = suggestions(counts, phases, mean(out.w), mean(out.b)); sumEl.append(h('h3', { style: { marginTop: '14px' } }, 'Suggested improvements'), h('ul', { class: 'tips' }, tips.map((t) => h('li', null, t.text, t.href ? [' ', h('a', { href: t.href }, t.label)] : null))));
     sumEl.append(h('div', { class: 'row', style: { marginTop: '12px' } }, h('button', { class: 'btn small', onclick: exportPgn }, '⬇ Annotated PGN'), drawToggle(() => board), h('button', { class: 'btn small', onclick: () => board.flip() }, '⇅ Flip')));
   }
@@ -136,7 +138,7 @@ export default async function analysis(root, ctx) {
     const sym = { blunder: '??', mistake: '?', inaccuracy: '?!', brilliant: '!!', missed: '?' }; const moves = G.moves.map((s, i) => s + (sym[res[i + 1]?.cls] || ''));
     const t = toPgn({ headers: { ...G.headers, Annotator: 'Rookery engine' }, moves, result: G.result, fen: G.start }); download('rookery-analysis.pgn', t); }
   async function userMove(from, to, promo) { // free analysis: playing a move branches the game from the current ply
-    const g = new Chess(fenAt(ply)); const mv = g.move({ from, to, promotion: promo }); if (!mv) return false;
+    const g = mk(fenAt(ply)); const mv = g.move({ from, to, promotion: promo }); if (!mv) return false;
     if (ply < G.moves.length && G.ucis[ply] === mv.lan) { go(ply + 1); return true; }
     const sans = [...G.moves.slice(0, ply), mv.san]; setGame({ moves: sans, fen: G.start, result: '*' }, { ...G.headers }); go(sans.length); soundForMove(mv, g.inCheck()); return true;
   }

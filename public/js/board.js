@@ -125,7 +125,7 @@ export class Board {
     return new Promise((res) => {
       const [x, y] = sqToXY(sq, this.o.orientation); const down = y === 0 ? 1 : -1;
       const box = h('div', { class: 'promo-back', onclick: (e) => { if (e.target === box) { box.remove(); this.promo = null; res(null); } } });
-      ['q', 'n', 'r', 'b'].forEach((t, i) => { const yy = y + down * i; const b = h('button', { class: 'promo-choice', 'aria-label': 'Promote to ' + { q: 'queen', n: 'knight', r: 'rook', b: 'bishop' }[t], style: { left: x * 12.5 + '%', top: yy * 12.5 + '%' }, onclick: () => { box.remove(); this.promo = null; res(t); } }); b.innerHTML = pieceSvg(color, t, this.o.set); box.append(b); });
+      ['q', 'n', 'r', 'b', ...(this.o.kingPromo ? ['k'] : [])].forEach((t, i) => { const yy = y + down * i; const b = h('button', { class: 'promo-choice', 'aria-label': 'Promote to ' + { q: 'queen', n: 'knight', r: 'rook', b: 'bishop', k: 'king' }[t], style: { left: x * 12.5 + '%', top: yy * 12.5 + '%' }, onclick: () => { box.remove(); this.promo = null; res(t); } }); b.innerHTML = pieceSvg(color, t, this.o.set); box.append(b); });
       this.promo = box; this.root.append(box);
     });
   }

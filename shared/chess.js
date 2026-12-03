@@ -54,11 +54,11 @@ const MAXPLY = 2048;
 const HILL = new Set([0x33, 0x34, 0x43, 0x44]); // d4 e4 d5 e5 on the 0x88 board
 
 export class Chess {
-  constructor(fen = START_FEN) {
+  constructor(fen = START_FEN, variant = null) {
     this.b = new Int8Array(128);
     this.kings = [4, 116];
     this.cm = new Int8Array(128).fill(15); this.rk = [[7, 0], [119, 112]]; this.c960 = false;
-    this.variant = null; this.checks = [0, 0]; this.chkStack = [];
+    this.variant = variant; this.checks = [0, 0]; this.chkStack = [];
     this.sM = new Int32Array(MAXPLY); this.sCap = new Int8Array(MAXPLY);
     this.sCast = new Int8Array(MAXPLY); this.sEp = new Int16Array(MAXPLY);
     this.sHalf = new Int16Array(MAXPLY); this.sLo = new Int32Array(MAXPLY); this.sHi = new Int32Array(MAXPLY);
@@ -86,13 +86,13 @@ export class Chess {
         const color = ch === lower ? 1 : 0;
         const sq = (7 - r) * 16 + f;
         if (t === P && ((sq >> 4) === 0 || (sq >> 4) === 7)) throw new Error('Invalid FEN: pawn on back rank');
-        if (t === K) { if (kings[color] !== -1) throw new Error('Invalid FEN: two kings'); kings[color] = sq; }
+        if (t === K) { if (kings[color] !== -1 && this.variant !== 'anti') throw new Error('Invalid FEN: two kings'); kings[color] = sq; }
         b[sq] = t | (color << 3); counts[color]++;
         f++;
       }
       if (f !== 8) throw new Error('Invalid FEN: rank does not have 8 files');
     }
-    if (kings[0] < 0 || kings[1] < 0) throw new Error('Invalid FEN: both kings required');
+    if ((kings[0] < 0 || kings[1] < 0) && this.variant !== 'anti') throw new Error('Invalid FEN: both kings required');
     if (parts[1] !== 'w' && parts[1] !== 'b') throw new Error('Invalid FEN: side to move');
     this.b = b; this.kings = kings;
     this.turn = parts[1] === 'w' ? 0 : 1;
@@ -139,7 +139,7 @@ export class Chess {
     this.startFull = this.full; this.startTurn = this.turn;
     this.ply = 0; this.sans = []; this.checks = [0, 0]; this.chkStack = [];
     // the side that is NOT to move must not be in check
-    if (this.isAttacked(kings[this.turn ^ 1], this.turn)) throw new Error('Invalid FEN: opponent king in check');
+    if (this.variant !== 'anti' && this.isAttacked(kings[this.turn ^ 1], this.turn)) throw new Error('Invalid FEN: opponent king in check');
     this.startFen = null;
     this.computeHash();
     this.startFen = this.fen();
@@ -486,7 +486,7 @@ export class Chess {
     if (typeof u !== 'string' || u.length < 4) return 0;
     const from = sqFromName(u.slice(0, 2)), to = sqFromName(u.slice(2, 4));
     if (from < 0 || to < 0) return 0;
-    const promo = u[4] ? 'nbrq'.indexOf(u[4].toLowerCase()) + 2 : 0;
+    const promo = u[4] ? 'nbrqk'.indexOf(u[4].toLowerCase()) + 2 : 0;
     if (u[4] && promo < 2) return 0;
     return this.findMove(from, to, promo);
   }
@@ -549,9 +549,9 @@ export class Chess {
     let m = 0;
     if (typeof arg === 'string') {
       m = this.parseSan(arg);
-      if (!m && /^[a-h][1-8][a-h][1-8][nbrqNBRQ]?$/.test(arg)) m = this.parseUci(arg.toLowerCase());
+      if (!m && /^[a-h][1-8][a-h][1-8][nbrqkNBRQK]?$/.test(arg)) m = this.parseUci(arg.toLowerCase());
     } else if (arg && arg.from && arg.to) {
-      const promo = arg.promotion ? 'nbrq'.indexOf(String(arg.promotion).toLowerCase()) + 2 : 0;
+      const promo = arg.promotion ? 'nbrqk'.indexOf(String(arg.promotion).toLowerCase()) + 2 : 0;
       const from = sqFromName(arg.from), to = sqFromName(arg.to);
       m = this.findMove(from, to, promo);
     }
