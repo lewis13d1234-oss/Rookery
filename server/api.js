@@ -7,6 +7,7 @@ import { HttpError, bad, vText, vInt } from './security.js';
 import * as core from './core.js';
 import * as hub from './hub.js';
 import * as backup from './backup.js';
+import { BADGE_IDS, sortBadges } from '../shared/badges.js';
 import { smtpConfigured, sendSmtp, brevoConfigured, sendBrevo, scriptConfigured, sendScript } from './mail.js';
 import * as G from './games.js';
 import * as T from './tournaments.js';
@@ -22,7 +23,11 @@ const startedAt = Date.now();
 const avatarUrl = (u) => !u.avatar ? null : u.avatar.startsWith('data:') ? `/api/avatar/${encodeURIComponent(u.username)}?v=${u.avatar.length}` : u.avatar;
 // The owner is the account named in ROOKERY_ADMIN_USERNAME. Nobody else (including other admins) can ban, suspend, demote or reset it.
 export const isOwner = (u) => { const o = (process.env.ROOKERY_ADMIN_USERNAME || '').trim().toLowerCase(); return !!(u && o && String(u.username).toLowerCase() === o); };
-const pub = (u) => ({ id: u.id, username: u.username, avatar: avatarUrl(u), country: u.country, online: hub.isOnline(u.id), role: u.role, owner: isOwner(u) });
+// Community badges (thank-you badges, not staff roles) are kept in memory: the table is tiny and every user listing shows them.
+let badgeMap = null; // loaded on first use (the migration that creates the table runs after this module is imported)
+const loadBadges = () => { const m = new Map(); for (const r of q.all('SELECT user_id, badge FROM user_badges')) (m.get(r.user_id) || m.set(r.user_id, []).get(r.user_id)).push(r.badge); for (const [k, v] of m) m.set(k, sortBadges(v)); badgeMap = m; };
+export const badgesOf = (id) => { if (!badgeMap) loadBadges(); return badgeMap.get(id) || []; };
+const pub = (u) => ({ id: u.id, username: u.username, avatar: avatarUrl(u), country: u.country, online: hub.isOnline(u.id), role: u.role, owner: isOwner(u), badges: badgesOf(u.id) });
 const nowMs = () => Date.now();
 const userByName = (n) => { const u = q.get('SELECT * FROM users WHERE username=?', String(n || '')); if (!u) throw new HttpError(404, 'User not found'); return u; };
 const blockedEither = (a, b) => !!q.get('SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)', a, b, b, a);
@@ -623,7 +628,7 @@ route('GET', '/api/admin/health', { auth: 'user' }, ({ user }) => {
 });
 route('GET', '/api/admin/users', { auth: 'user' }, ({ user, query }) => {
   needMod(user); const t = String(query.q || '').replace(/[%_\\]/g, '');
-  return { users: q.all("SELECT id,username,email,role,status,suspended_until,status_reason,created_at,last_seen,fair_flags FROM users WHERE username LIKE ? OR email LIKE ? ORDER BY created_at DESC LIMIT 100", '%' + t + '%', '%' + t + '%').map((u) => ({ ...u, owner: isOwner(u) })) };
+  return { users: q.all("SELECT id,username,email,role,status,suspended_until,status_reason,created_at,last_seen,fair_flags FROM users WHERE username LIKE ? OR email LIKE ? ORDER BY created_at DESC LIMIT 100", '%' + t + '%', '%' + t + '%').map((u) => ({ ...u, owner: isOwner(u), badges: badgesOf(u.id) })) };
 });
 route('POST', '/api/admin/users/:id/status', { auth: 'user' }, ({ user, params, body }) => {
   needMod(user); const t = q.get('SELECT * FROM users WHERE id=?', params.id); if (!t) throw new HttpError(404, 'User not found');
@@ -636,6 +641,12 @@ route('POST', '/api/admin/users/:id/status', { auth: 'user' }, ({ user, params, 
   audit(user, 'status:' + status, t.username, body.reason); return { ok: true };
 });
 route('POST', '/api/admin/users/:id/role', { auth: 'user' }, ({ user, params, body }) => { needAdmin(user); if (!['user', 'mod', 'admin'].includes(body.role)) throw bad('Invalid role'); if (Number(params.id) === user.id) throw bad('Cannot change your own role'); if (isOwner(q.get('SELECT username FROM users WHERE id=?', params.id))) throw new HttpError(403, 'The owner\'s role cannot be changed'); q.run('UPDATE users SET role=? WHERE id=?', body.role, params.id); audit(user, 'role:' + body.role, params.id); return { ok: true }; });
+route('POST', '/api/admin/users/:id/badges', { auth: 'user' }, ({ user, params, body }) => {
+  needAdmin(user); const id = Number(params.id), badge = String(body.badge || '');
+  if (!BADGE_IDS.has(badge)) throw bad('Unknown badge'); const t = q.get('SELECT id, username FROM users WHERE id=?', id); if (!t) throw new HttpError(404, 'No such user');
+  if (body.on) q.run('INSERT OR IGNORE INTO user_badges (user_id, badge, granted_by, ts) VALUES (?,?,?,?)', id, badge, user.id, nowMs()); else q.run('DELETE FROM user_badges WHERE user_id=? AND badge=?', id, badge);
+  loadBadges(); audit(user, body.on ? 'badge:give' : 'badge:remove', t.username, badge); return { badges: badgesOf(id) };
+});
 route('POST', '/api/admin/users/:id/reset-link', { auth: 'user' }, ({ user, params, origin }) => { needAdmin(user); if (isOwner(q.get('SELECT username FROM users WHERE id=?', params.id)) && !isOwner(user)) throw new HttpError(403, 'Only the owner can reset the owner\'s password'); const tok = S.randToken(24); q.run('INSERT INTO reset_tokens (token_hash,user_id,expires_at) VALUES (?,?,?)', S.sha256(tok), params.id, nowMs() + 3600_000); audit(user, 'reset-link', params.id); return { link: `${origin}/#/reset/${tok}` }; });
 route('GET', '/api/admin/reports', { auth: 'user' }, ({ user, query }) => { needMod(user); const st = ['open', 'actioned', 'dismissed'].includes(query.status) ? query.status : 'open'; return { reports: q.all('SELECT r.*, (SELECT username FROM users WHERE id=r.reporter_id) reporter, (SELECT username FROM users WHERE id=r.target_id) target FROM reports r WHERE status=? ORDER BY created_at DESC LIMIT 100', st) }; });
 route('POST', '/api/admin/reports/:id/resolve', { auth: 'user' }, ({ user, params, body }) => {

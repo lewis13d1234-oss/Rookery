@@ -281,3 +281,12 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .coach-moment { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
 .mk { margin-left: 2px; font-weight: 700; font-size: .85em; }
 .mk-best { color: #22c55e; } .mk-inaccuracy { color: #eab308; } .mk-mistake { color: #f97316; } .mk-blunder { color: #ef4444; }
+
+/* ---- Community badges (thank-you badges, not staff) ---- */
+.cbadges { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; margin-left: 6px; }
+.cbadge { --tone: #7a8aa0; display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 99px; font-size: .74rem; font-weight: 700; line-height: 1.5; color: var(--text, #eee); background: color-mix(in srgb, var(--tone) 22%, transparent); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); }
+.cbadge.green { --tone: #2fbf71; } .cbadge.orange { --tone: #f08a24; } .cbadge.blue { --tone: #3e8bff; } .cbadge.purple { --tone: #a35cff; } .cbadge.gold { --tone: #e0b020; } .cbadge.pink { --tone: #ff5fa2; }
+.cbadge.more { --tone: #7a8aa0; }
+.profile-badges { margin: 6px 0 2px; } .profile-badges .cbadges { margin-left: 0; gap: 6px; }
+.badge-edit { display: grid; gap: 6px; max-height: 55vh; overflow: auto; margin-top: 8px; }
+.badge-edit-row { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 8px; cursor: pointer; } .badge-edit-row:hover { background: var(--card2); }

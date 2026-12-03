@@ -213,6 +213,12 @@ try {
 
   // --- admin moderation
   r = await A.api('GET', '/api/admin/users?q=bob'); const bobId = r.users[0].id;
+  r = await A.api('POST', `/api/admin/users/${bobId}/badges`, { badge: 'tester', on: true }); ok(r.status === 200 && r.badges.join() === 'tester', 'admin gives a community badge');
+  r = await A.api('POST', `/api/admin/users/${bobId}/badges`, { badge: 'bugfixer', on: true }); ok(r.badges.join() === 'bugfixer,tester' || r.badges.join() === 'tester,bugfixer', 'badges can stack');
+  r = await A.api('POST', `/api/admin/users/${bobId}/badges`, { badge: 'nope', on: true }); ok(r.status === 400, 'unknown badge is refused');
+  r = await B.api('POST', `/api/admin/users/${bobId}/badges`, { badge: 'meme', on: true }); ok(r.status === 403, 'non-admins cannot give badges');
+  r = await A.api('GET', '/api/users/bob'); ok((r.user?.badges || r.badges || []).includes('tester'), 'badges show on the profile');
+  r = await A.api('POST', `/api/admin/users/${bobId}/badges`, { badge: 'bugfixer', on: false }); ok(r.badges.join() === 'tester', 'a badge can be taken away');
   r = await A.api('POST', `/api/admin/users/${bobId}/status`, { status: 'banned', reason: 'test' }); ok(r.status === 200, 'admin bans user');
   r = await B.api('GET', '/api/friends'); ok(r.status === 401 || r.status === 403, 'banned user loses access');
   r = await (new Client('b2')).api('POST', '/api/auth/login', { username: 'bob', password: 'hunter2hunter2' }); ok(r.status === 403, 'banned user cannot log in');

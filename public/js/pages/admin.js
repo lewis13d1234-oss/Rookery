@@ -1,5 +1,14 @@
 import { h, clear, toast, spinner, errorBox, userLink, fmtDate, ago, tabs, modal, confirmBox, promptBox, cap } from '../util.js';
 import { state, get, post, put, del } from '../api.js';
+import { BADGES } from '/shared/badges.js';
+
+// Give or take away community badges (thank-you badges; not staff roles). Each tick saves straight away.
+function badgeEditor(u, reload) {
+  const has = new Set(u.badges || []);
+  const box = h('div', { class: 'badge-edit' }, BADGES.map((b) => { const id = 'bd-' + b.id; const cb = h('input', { type: 'checkbox', id, checked: has.has(b.id), onchange: async () => { try { const r = await post(`/api/admin/users/${u.id}/badges`, { badge: b.id, on: cb.checked }); has.clear(); r.badges.forEach((x) => has.add(x)); u.badges = r.badges; } catch (er) { cb.checked = !cb.checked; toast(er.message, 'error'); } } });
+    return h('label', { class: 'badge-edit-row', for: id }, cb, h('span', { class: 'cbadge ' + b.tone }, b.icon), h('span', null, h('strong', null, b.name), h('span', { class: 'muted small' }, ' \u2014 ' + b.desc))); }));
+  modal('Badges for ' + u.username, h('div', null, h('p', { class: 'muted small' }, 'Thank-you badges only. They give no powers. Changes save as you tick them.'), box), { onClose: reload });
+}
 
 const bars = (rows, label) => {
   if (!rows.length) return h('p', { class: 'muted' }, 'No data yet.');
@@ -33,6 +42,7 @@ export default async function admin(root, ctx) {
             h('td', null, h('div', { class: 'row' }, u.id === state.user.id ? null : u.owner ? h('span', { class: 'muted small' }, 'Protected: owner') : [
               u.status === 'active' ? [h('button', { class: 'btn small', onclick: () => moderate(u, 'suspended') }, 'Suspend'), h('button', { class: 'btn small danger', onclick: () => moderate(u, 'banned') }, 'Ban')] : h('button', { class: 'btn small', onclick: () => moderate(u, 'active') }, 'Restore'),
               isAdmin ? h('button', { class: 'btn small ghost', onclick: wrap(async () => { const r = await post(`/api/admin/users/${u.id}/reset-link`); modal('Password reset link', h('div', null, h('p', null, 'Give this one-hour link to the user:'), h('input', { readOnly: true, value: r.link, onfocus: (e) => e.target.select() }))); }) }, 'Reset link') : null,
+              isAdmin ? h('button', { class: 'btn small ghost', 'aria-label': 'Badges for ' + u.username, onclick: () => badgeEditor(u, load) }, '\ud83c\udfc5 Badges' + (u.badges?.length ? ' (' + u.badges.length + ')' : '')) : null,
               isAdmin ? h('select', { 'aria-label': 'Role for ' + u.username, onchange: async (e) => { try { await post(`/api/admin/users/${u.id}/role`, { role: e.target.value }); toast('Role updated', 'success'); } catch (er) { toast(er.message, 'error'); load(); } } }, ['user', 'mod', 'admin'].map((r) => h('option', { value: r, selected: r === u.role }, r))) : null]))))))));
       }
       async function moderate(u, status) {

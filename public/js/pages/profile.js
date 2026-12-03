@@ -1,4 +1,4 @@
-import { h, clear, toast, modal, confirmBox, avatar, medal, roleBadge, ago, fmtDate, CAT_ICON, cap, fmtTc, svgEl } from '../util.js';
+import { h, clear, toast, modal, confirmBox, avatar, medal, roleBadge, communityBadges, ago, fmtDate, CAT_ICON, cap, fmtTc, svgEl } from '../util.js';
 import { state, get, post, del, sendWs, on } from '../api.js';
 
 const CATS = ['bullet', 'blitz', 'rapid', 'classical', 'puzzle'];
@@ -60,6 +60,7 @@ export default async function profile(root, ctx) {
     h('section', { class: 'card profile-head' },
       avatar(u, 84),
       h('div', { class: 'grow' }, h('h1', { class: 'profile-name' }, u.username, ' ', h('span', { title: u.country }, flag(u.country)), roleBadge(u), h('span', { class: 'dot ' + (u.online ? 'on' : ''), title: u.online ? 'Online' : 'Offline' })),
+        u.badges?.length ? h('div', { class: 'profile-badges' }, communityBadges(u.badges, { compact: false })) : null,
         h('p', { class: u.bio ? '' : 'muted' }, u.bio || 'No bio yet.'),
         h('p', { class: 'muted small' }, 'Joined ' + new Date(u.created_at).toLocaleDateString([], { dateStyle: 'medium' }) + ' · ' + (u.online ? 'online now' : 'last seen ' + ago(u.last_seen))),
         u.status !== 'active' ? h('p', { class: 'loss' }, 'This account is ' + u.status + '.') : null, actions)),

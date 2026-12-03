@@ -1,4 +1,4 @@
-import { h, clear, toast, modal, drawToggle, avatar, roleBadge, userLink, fmtTc, download, confirmBox, promptBox } from '../util.js';
+import { h, clear, toast, modal, drawToggle, avatar, roleBadge, communityBadges, userLink, fmtTc, download, confirmBox, promptBox } from '../util.js';
 import { state, get, post, on, sendWs, serverNow } from '../api.js';
 import { Board } from '../board.js';
 import { Chess } from '/shared/chess.js';
@@ -25,7 +25,7 @@ export default async function game(root, ctx) {
   function build() {
     const o = (mine() === 'b') ? 'b' : 'w'; const top = o === 'w' ? 'b' : 'w';
     const pl = (c) => (c === 'w' ? G.white : G.black);
-    const strip = (c, clk) => { const p = pl(c); return playerStrip(p.id ? avatar({ username: p.name, avatar: p.avatar }, 34) : h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' }, 'aria-hidden': 'true' }, '\ud83e\udd16'), p.id ? h('span', null, userLink(p.name), p.badge ? [' ', roleBadge(p.badge)] : null) : h('span', null, p.name), p.rating ? `(${p.rating})` : '', clk); };
+    const strip = (c, clk) => { const p = pl(c); return playerStrip(p.id ? avatar({ username: p.name, avatar: p.avatar }, 34) : h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' }, 'aria-hidden': 'true' }, '\ud83e\udd16'), p.id ? h('span', null, userLink(p.name), p.badge ? [' ', roleBadge(p.badge)] : null, p.badges?.length ? [' ', communityBadges(p.badges, { max: 3 })] : null) : h('span', null, p.name), p.rating ? `(${p.rating})` : '', clk); };
     clear(topHolder); clear(botHolder); topStrip = strip(top, topClock); botStrip = strip(o, botClock); topHolder.append(topStrip); botHolder.append(botStrip);
     topClock.dataset.c = top; botClock.dataset.c = o;
     if (!board) board = new Board(boardHost, { kingPromo: chess.variant === 'anti', orientation: o, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: false, legalTargets: (sq) => chess.targets(sq), onMove: onUserMove });

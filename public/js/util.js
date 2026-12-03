@@ -125,6 +125,7 @@ export function tabs(items, active, onSelect) {
 }
 export const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
+import { badgeInfo } from '/shared/badges.js';
 // ---- Badges -------------------------------------------------------------------------------------------------------
 // Achievement medals come in four tiers (bronze, silver, gold, legend); the tier sets the colour of the rim.
 const TIER = { 'first-game': 'bronze', 'first-friend': 'bronze', 'join-club': 'bronze', 'lesson-1': 'bronze', 'puzzle-10': 'bronze', 'first-win': 'bronze', 'tournament-play': 'silver', 'ten-wins': 'silver', 'puzzle-streak-10': 'silver', 'rush-20': 'silver', 'checkmate-fast': 'silver', 'lesson-all-beginner': 'silver', 'rating-1600': 'silver',
@@ -133,5 +134,13 @@ export const achTier = (id) => TIER[id] || 'bronze';
 // a = { id, name, icon, description }; locked shows a padlock and greys the medal out.
 export const medal = (a, { locked = false, note = '' } = {}) => h('div', { class: `medal ${achTier(a.id)}${locked ? ' locked' : ''}`, title: (a.description || '') + (note ? ' \u2014 ' + note : ''), tabindex: 0 },
   h('span', { class: 'medal-disc', 'aria-hidden': 'true' }, h('span', { class: 'medal-icon' }, locked ? '\ud83d\udd12' : a.icon || '\ud83c\udfc5')), h('span', { class: 'medal-name' }, a.name), a.description && locked ? h('span', { class: 'medal-desc' }, a.description) : null);
+// Community badges (thank-you badges given by the owner/admins; not staff roles). ids = array of badge ids.
+// compact: icons only, at most `max` of them, with a "+n" chip; otherwise every badge with its name.
+export const communityBadges = (ids, { compact = true, max = 3 } = {}) => {
+  const list = (ids || []).map(badgeInfo).filter(Boolean); if (!list.length) return null;
+  const one = (b) => h('span', { class: 'cbadge ' + b.tone, title: b.name + ' \u2014 ' + b.desc }, h('span', { 'aria-hidden': 'true' }, b.icon), compact ? h('span', { class: 'sr-only' }, b.name) : [' ', b.name]);
+  const shown = compact ? list.slice(0, max) : list;
+  return h('span', { class: 'cbadges' }, shown.map(one), compact && list.length > max ? h('span', { class: 'cbadge more', title: list.slice(max).map((b) => b.name).join(', ') }, '+' + (list.length - max)) : null);
+};
 // Role badge next to a name: owner (crown, animated gold), admin (shield), mod. Pass the user or a role string.
 export const roleBadge = (u) => { const kind = u?.owner ? 'owner' : (typeof u === 'string' ? u : u?.role); const L = { owner: ['\u265b', 'Owner'], admin: ['\u26e8', 'Admin'], mod: ['\u2694', 'Mod'] }[kind]; return L ? h('span', { class: 'rbadge ' + kind, title: L[1] + ' of Rookery' }, h('span', { 'aria-hidden': 'true' }, L[0]), ' ', L[1]) : null; };

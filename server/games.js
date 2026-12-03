@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { Chess, START_FEN } from '../shared/chess.js';
 import { chess960Fen } from '../shared/modes.js';
+import { sortBadges } from '../shared/badges.js';
 const VARS = new Set(['chess960', 'koth', '3check', 'anti']);
 const varOf = (m) => (m && VARS.has(m.variant) ? m.variant : '');
 export const modesOff = new Set();
@@ -71,6 +72,7 @@ function avatarOf(p) {
   return u.avatar.startsWith('data:') ? `/api/avatar/${encodeURIComponent(u.username)}?v=${u.avatar.length}` : u.avatar;
 }
 
+const catalogBadges = (id) => { try { return sortBadges(q.all('SELECT badge FROM user_badges WHERE user_id=?', id).map((r) => r.badge)); } catch { return []; } };
 function badgeOf(p) {
   if (!p.id) return null; const u = q.get('SELECT username, role FROM users WHERE id=?', p.id); if (!u) return null;
   const o = (process.env.ROOKERY_ADMIN_USERNAME || '').trim().toLowerCase(); return o && u.username.toLowerCase() === o ? 'owner' : u.role === 'user' ? null : u.role;
@@ -80,8 +82,8 @@ export function view(g, forUid = null) {
   const now = Date.now();
   return {
     id: g.id, status: g.status, tc: g.tc, cat: g.cat, rated: g.rated, private: g.private,
-    white: { ...g.white, avatar: avatarOf(g.white), badge: badgeOf(g.white), rating: ratingOf(g.white.id, g.cat), online: g.white.id ? isOnline(g.white.id) : false },
-    black: { ...g.black, avatar: avatarOf(g.black), badge: badgeOf(g.black), rating: ratingOf(g.black.id, g.cat), online: g.black.id ? isOnline(g.black.id) : false },
+    white: { ...g.white, avatar: avatarOf(g.white), badge: badgeOf(g.white), badges: g.white.id ? catalogBadges(g.white.id) : [], rating: ratingOf(g.white.id, g.cat), online: g.white.id ? isOnline(g.white.id) : false },
+    black: { ...g.black, avatar: avatarOf(g.black), badge: badgeOf(g.black), badges: g.black.id ? catalogBadges(g.black.id) : [], rating: ratingOf(g.black.id, g.cat), online: g.black.id ? isOnline(g.black.id) : false },
     startFen: g.startFen, variant: g.variant, checks: g.variant === '3check' ? g.chess.checks : undefined, fen: g.chess.fen(), moves: g.chess.history(), uci: g.chess.historyUci(),
     clocks: g.liveClocks(now), turn: g.turn ? 'b' : 'w', serverNow: now, clockRunning: g.clockRunning(),
     result: g.result, reason: g.reason, drawOffer: g.drawOffer, rematch: g.rematch, ratingChange: g.ratingChange,
