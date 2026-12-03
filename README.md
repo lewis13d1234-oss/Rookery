@@ -71,3 +71,5 @@ See [DEPLOY.md](DEPLOY.md). `render.yaml` is a ready blueprint; set `ROOKERY_ADM
 
 ### Email on Render's free plan
 Render's free plan blocks SMTP ports, so Gmail SMTP times out there (`SMTP ETIMEDOUT`). Use Brevo's web API instead: set `ROOKERY_BREVO_KEY` (an API key) and `ROOKERY_SMTP_FROM` (the sender address verified in Brevo, e.g. rookerysupport@gmail.com). SMTP (`ROOKERY_SMTP_USER`/`ROOKERY_SMTP_PASS`) still works on hosts that allow it.
+
+Alternative with no extra account: deploy `docs/gmail-script.gs` as a Google Apps Script web app (access: Anyone) and set `ROOKERY_GMAIL_SCRIPT_URL` and `ROOKERY_GMAIL_SCRIPT_SECRET` (the same value as the script's `SECRET` property). Mail is then sent from that Gmail account over HTTPS.

@@ -59,3 +59,14 @@ export async function sendBrevo(to, subject, text, env = process.env, fetchFn = 
     body: JSON.stringify({ sender: { name: env.ROOKERY_SMTP_NAME || 'Rookery', email: from }, to: [{ email: to }], subject: String(subject).replace(/[\r\n]+/g, ' '), textContent: text }), signal: AbortSignal.timeout(20000) });
   if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch { /* no body */ } throw new Error(`Brevo ${r.status}${m ? ': ' + m.slice(0, 160) : ''}`); }
 }
+
+export const scriptConfigured = () => !!(process.env.ROOKERY_GMAIL_SCRIPT_URL && process.env.ROOKERY_GMAIL_SCRIPT_SECRET);
+/** Sends through a Google Apps Script web app that mails from the owner's own Gmail (docs/gmail-script.gs). Plain HTTPS, so it works where SMTP is blocked. */
+export async function sendScript(to, subject, text, env = process.env, fetchFn = fetch) {
+  to = clean(to); if (!isAddr(to)) throw new Error('bad address');
+  const url = String(env.ROOKERY_GMAIL_SCRIPT_URL).trim(); if (!/^https:\/\/script\.google\.com\//.test(url)) throw new Error('script URL must start with https://script.google.com/');
+  const r = await fetchFn(url, { method: 'POST', redirect: 'follow', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ secret: String(env.ROOKERY_GMAIL_SCRIPT_SECRET).trim(), to, subject: String(subject).replace(/[\r\n]+/g, ' '), text }), signal: AbortSignal.timeout(25000) });
+  let j = null; try { j = await r.json(); } catch { /* not JSON: usually a Google sign-in page, i.e. the web app is not shared with "Anyone" */ }
+  if (!r.ok || !j) throw new Error(`Google script ${r.status}: reply was not from the script (deploy it with access set to "Anyone")`);
+  if (!j.ok) throw new Error('Google script: ' + String(j.error || 'failed').slice(0, 160));
+}

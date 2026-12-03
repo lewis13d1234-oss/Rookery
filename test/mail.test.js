@@ -50,4 +50,13 @@ ok(!smtpConfigured() && (process.env.ROOKERY_SMTP_USER = 'a', process.env.ROOKER
   ok(calls[0].url.includes('api.brevo.com') && calls[0].o.headers['api-key'] === 'k' && JSON.parse(calls[0].o.body).to[0].email === 'a@b.co', 'brevo request is built correctly');
   let err = ''; try { await sendBrevo('a@b.co', 'Hi', 'text', { ROOKERY_BREVO_KEY: 'k', ROOKERY_SMTP_FROM: 'me@x.co' }, fake(false)); } catch (e) { err = e.message; }
   ok(/401.*Key not found/.test(err) && !err.includes('k,'), 'brevo failure gives a readable error'); }
+{ const { sendScript } = await import('../server/mail.js'); const calls = [];
+  const fake = (body, status = 200) => async (u, o) => { calls.push({ u, o }); return { ok: status < 400, status, json: async () => { if (body === null) throw new Error('html'); return body; } }; };
+  const env = { ROOKERY_GMAIL_SCRIPT_URL: 'https://script.google.com/macros/s/AK/exec', ROOKERY_GMAIL_SCRIPT_SECRET: ' s3 ' };
+  await sendScript('a@b.co', 'Hi\r\nBcc: x@y.co', 'text', env, fake({ ok: true }));
+  const sent = JSON.parse(calls[0].o.body); ok(sent.secret === 's3' && sent.to === 'a@b.co' && !/\n/.test(sent.subject), 'script relay request is built correctly');
+  const fails = async (e, f) => { try { await sendScript('a@b.co', 's', 't', e, f); return ''; } catch (x) { return x.message; } };
+  ok(/bad secret/.test(await fails(env, fake({ error: 'bad secret' }))), 'script relay reports a wrong secret');
+  ok(/Anyone/.test(await fails(env, fake(null))), 'script relay explains a non-script reply');
+  ok(/script\.google\.com/.test(await fails({ ...env, ROOKERY_GMAIL_SCRIPT_URL: 'https://evil.example/x' }, fake({ ok: true }))), 'script relay refuses other hosts'); }
 process.exit(bad ? 1 : 0);

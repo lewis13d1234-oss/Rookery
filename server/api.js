@@ -7,7 +7,7 @@ import { HttpError, bad, vText, vInt } from './security.js';
 import * as core from './core.js';
 import * as hub from './hub.js';
 import * as backup from './backup.js';
-import { smtpConfigured, sendSmtp, brevoConfigured, sendBrevo } from './mail.js';
+import { smtpConfigured, sendSmtp, brevoConfigured, sendBrevo, scriptConfigured, sendScript } from './mail.js';
 import * as G from './games.js';
 import * as T from './tournaments.js';
 import { Chess, START_FEN } from '../shared/chess.js';
@@ -32,10 +32,10 @@ const audit = (actor, action, target, detail) => q.run('INSERT INTO audit_log (a
 // ---------------------------------------------------------------- mail
 // Real SMTP when ROOKERY_SMTP_USER/PASS are set (see server/mail.js); otherwise an outbox file plus an optional webhook.
 export let lastMailError = '';
-export const mailMode = () => (brevoConfigured() ? 'brevo' : smtpConfigured() ? 'smtp' : process.env.ROOKERY_MAIL_WEBHOOK ? 'webhook' : 'outbox');
+export const mailMode = () => (brevoConfigured() ? 'brevo' : scriptConfigured() ? 'gmail' : smtpConfigured() ? 'smtp' : process.env.ROOKERY_MAIL_WEBHOOK ? 'webhook' : 'outbox');
 export function sendMail(to, subject, text) {
-  if (brevoConfigured() || smtpConfigured()) { // nothing is written to disk: reset links stay out of files
-    return (brevoConfigured() ? sendBrevo : sendSmtp)(to, subject, text).then(() => { lastMailError = ''; console.log(`[mail] sent subject="${subject}"`); return true; }, (e) => { lastMailError = e.message; console.error(`[mail] FAILED subject="${subject}": ${e.message}`); return false; });
+  if (brevoConfigured() || scriptConfigured() || smtpConfigured()) { // nothing is written to disk: reset links stay out of files
+    return (brevoConfigured() ? sendBrevo : scriptConfigured() ? sendScript : sendSmtp)(to, subject, text).then(() => { lastMailError = ''; console.log(`[mail] sent subject="${subject}"`); return true; }, (e) => { lastMailError = e.message; console.error(`[mail] FAILED subject="${subject}": ${e.message}`); return false; });
   }
   const dir = path.join(ROOT, 'data', 'outbox'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}.txt`), `To: ${to}\nSubject: ${subject}\n\n${text}\n`);
