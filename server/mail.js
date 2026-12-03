@@ -49,3 +49,13 @@ export function sendSmtp(to, subject, text, env = process.env) {
     sock.on('close', () => finish(step >= plan.length - 1 ? null : new Error('SMTP closed early')));
   });
 }
+
+export const brevoConfigured = () => !!process.env.ROOKERY_BREVO_KEY;
+/** Sends through Brevo's web API (plain HTTPS), for hosts such as Render's free plan that block SMTP ports. */
+export async function sendBrevo(to, subject, text, env = process.env, fetchFn = fetch) {
+  const from = clean(env.ROOKERY_SMTP_FROM || env.ROOKERY_SMTP_USER || env.ROOKERY_BREVO_FROM || ''); to = clean(to);
+  if (!isAddr(to) || !isAddr(from)) throw new Error('bad address (set ROOKERY_SMTP_FROM to the sender you verified in Brevo)');
+  const r = await fetchFn('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': String(env.ROOKERY_BREVO_KEY).trim(), 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: { name: env.ROOKERY_SMTP_NAME || 'Rookery', email: from }, to: [{ email: to }], subject: String(subject).replace(/[\r\n]+/g, ' '), textContent: text }), signal: AbortSignal.timeout(20000) });
+  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch { /* no body */ } throw new Error(`Brevo ${r.status}${m ? ': ' + m.slice(0, 160) : ''}`); }
+}

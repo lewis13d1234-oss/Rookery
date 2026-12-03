@@ -67,3 +67,7 @@ Nothing is deployed and no domain exists. Run it on any machine with Node 22.5+,
 
 ## Deploying the server (Render)
 See [DEPLOY.md](DEPLOY.md). `render.yaml` is a ready blueprint; set `ROOKERY_ADMIN_USERNAME` so only your username can become admin.
+
+
+### Email on Render's free plan
+Render's free plan blocks SMTP ports, so Gmail SMTP times out there (`SMTP ETIMEDOUT`). Use Brevo's web API instead: set `ROOKERY_BREVO_KEY` (an API key) and `ROOKERY_SMTP_FROM` (the sender address verified in Brevo, e.g. rookerysupport@gmail.com). SMTP (`ROOKERY_SMTP_USER`/`ROOKERY_SMTP_PASS`) still works on hosts that allow it.

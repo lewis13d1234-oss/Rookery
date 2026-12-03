@@ -7,7 +7,7 @@ import { HttpError, bad, vText, vInt } from './security.js';
 import * as core from './core.js';
 import * as hub from './hub.js';
 import * as backup from './backup.js';
-import { smtpConfigured, sendSmtp } from './mail.js';
+import { smtpConfigured, sendSmtp, brevoConfigured, sendBrevo } from './mail.js';
 import * as G from './games.js';
 import * as T from './tournaments.js';
 import { Chess, START_FEN } from '../shared/chess.js';
@@ -31,10 +31,11 @@ const audit = (actor, action, target, detail) => q.run('INSERT INTO audit_log (a
 
 // ---------------------------------------------------------------- mail
 // Real SMTP when ROOKERY_SMTP_USER/PASS are set (see server/mail.js); otherwise an outbox file plus an optional webhook.
-export const mailMode = () => (smtpConfigured() ? 'smtp' : process.env.ROOKERY_MAIL_WEBHOOK ? 'webhook' : 'outbox');
+export let lastMailError = '';
+export const mailMode = () => (brevoConfigured() ? 'brevo' : smtpConfigured() ? 'smtp' : process.env.ROOKERY_MAIL_WEBHOOK ? 'webhook' : 'outbox');
 export function sendMail(to, subject, text) {
-  if (smtpConfigured()) { // nothing is written to disk: reset links stay out of files
-    return sendSmtp(to, subject, text).then(() => { console.log(`[mail] sent subject="${subject}"`); return true; }, (e) => { console.error(`[mail] FAILED subject="${subject}": ${e.message}`); return false; });
+  if (brevoConfigured() || smtpConfigured()) { // nothing is written to disk: reset links stay out of files
+    return (brevoConfigured() ? sendBrevo : sendSmtp)(to, subject, text).then(() => { lastMailError = ''; console.log(`[mail] sent subject="${subject}"`); return true; }, (e) => { lastMailError = e.message; console.error(`[mail] FAILED subject="${subject}": ${e.message}`); return false; });
   }
   const dir = path.join(ROOT, 'data', 'outbox'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}.txt`), `To: ${to}\nSubject: ${subject}\n\n${text}\n`);
@@ -574,7 +575,7 @@ function modesToday(since) {
 route('POST', '/api/owner/mail-test', { auth: 'user' }, async ({ user }) => {
   needOwner(user); const to = setting('supportEmail', 'rookerysupport@gmail.com');
   const sent = await sendMail(to, 'Rookery test email', 'This is a test email from your Rookery owner panel. If you can read it, password-reset and notification emails are being delivered.');
-  audit(user, 'owner:mail-test', '', `${mailMode()} ${sent ? 'sent' : 'not sent'}`); return { mode: mailMode(), sent, to };
+  audit(user, 'owner:mail-test', '', `${mailMode()} ${sent ? 'sent' : 'not sent'}`); return { mode: mailMode(), sent, to, error: sent ? '' : lastMailError };
 });
 route('GET', '/api/owner/stats', { auth: 'user' }, ({ user }) => {
   needOwner(user); const c = (sql, ...a) => q.get(sql, ...a).n; const day = nowMs() - 864e5; let dbSize = 0; try { dbSize = fs.statSync(DB_PATH).size; } catch {}

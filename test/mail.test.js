@@ -26,7 +26,7 @@ const env = (port, extra = {}) => ({ ROOKERY_SMTP_USER: 'support@example.com', R
 
 let m = await mock();
 await sendSmtp('player@example.com', 'Reset your Rookery password', 'Use this link:\nhttps://x/#/reset/abc\n.dotline\nÜber', env(m.port));
-ok(m.got.auth?.[1] === 'support@example.com' && m.got.auth?.[2] === 'app pass word', 'authenticates with the app password');
+ok(m.got.auth?.[1] === 'support@example.com' && m.got.auth?.[2] === 'apppassword', 'authenticates with the app password');
 ok(/<support@example.com>/.test(m.got.from) && /<player@example.com>/.test(m.got.to), 'correct sender and recipient');
 const body = Buffer.from(m.got.data.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString();
 ok(body.includes('https://x/#/reset/abc') && body.includes('Über') && body.includes('\n.dotline'), 'body (link, unicode, leading dots) survives the trip');
@@ -34,7 +34,7 @@ ok(/Subject: =\?UTF-8\?B\?/.test(m.got.data) && /From: "Rookery" <support@exampl
 m.srv.close();
 
 m = await mock({ failAuth: true }); let err = null; await sendSmtp('p@example.com', 's', 't', env(m.port)).catch((e) => { err = e; });
-ok(err && /535/.test(err.message) && !/app pass/.test(err.message), 'a rejected login fails with a clear error that does not leak the password'); m.srv.close();
+ok(err && /535/.test(err.message) && !/apppassword|app pass word/.test(err.message), 'a rejected login fails with a clear error that does not leak the password'); m.srv.close();
 m = await mock({ failRcpt: true }); err = null; await sendSmtp('p@example.com', 's', 't', env(m.port)).catch((e) => { err = e; });
 ok(err && /550/.test(err.message), 'a rejected recipient fails clearly'); m.srv.close();
 
@@ -44,4 +44,10 @@ m = await mock(); await sendSmtp('p@example.com', 'Hi\r\nBcc: attacker@example.c
 ok(!/\r\nBcc:/i.test(m.got.data), 'header injection in the subject is neutralised'); m.srv.close();
 err = null; await sendSmtp('not-an-address', 's', 't', env(1)).catch((e) => { err = e; }); ok(err && /bad address/.test(err.message), 'invalid addresses are refused before connecting');
 ok(!smtpConfigured() && (process.env.ROOKERY_SMTP_USER = 'a', process.env.ROOKERY_SMTP_PASS = 'b', smtpConfigured()), 'smtpConfigured needs both user and password');
+{ const { sendBrevo } = await import('../server/mail.js'); const calls = [];
+  const fake = (ok) => async (url, o) => { calls.push({ url, o }); return { ok, status: ok ? 201 : 401, json: async () => ({ message: 'Key not found' }) }; };
+  await sendBrevo('a@b.co', 'Hi', 'text', { ROOKERY_BREVO_KEY: ' k ', ROOKERY_SMTP_FROM: 'me@x.co' }, fake(true));
+  ok(calls[0].url.includes('api.brevo.com') && calls[0].o.headers['api-key'] === 'k' && JSON.parse(calls[0].o.body).to[0].email === 'a@b.co', 'brevo request is built correctly');
+  let err = ''; try { await sendBrevo('a@b.co', 'Hi', 'text', { ROOKERY_BREVO_KEY: 'k', ROOKERY_SMTP_FROM: 'me@x.co' }, fake(false)); } catch (e) { err = e.message; }
+  ok(/401.*Key not found/.test(err) && !err.includes('k,'), 'brevo failure gives a readable error'); }
 process.exit(bad ? 1 : 0);
