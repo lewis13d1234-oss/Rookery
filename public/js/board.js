@@ -8,7 +8,7 @@ export const sqToXY = (sq, orient) => { const f = sq.charCodeAt(0) - 97, r = sq.
 export const xyToSq = (x, y, orient) => orient === 'w' ? FILES[x] + (8 - y) : FILES[7 - x] + (y + 1);
 
 export function parseFenBoard(fen) {
-  const map = {}; const rows = fen.split(' ')[0].split('/');
+  const map = {}; const rows = fen.split(' ')[0].replace(/\[[^\]]*\]/, '').replace(/~/g, '').split('/'); // Crazyhouse FENs carry [pockets] and ~ marks
   rows.forEach((row, i) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) f += +ch; else { map[FILES[f] + (8 - i)] = { color: ch === ch.toUpperCase() ? 'w' : 'b', type: ch.toLowerCase() }; f++; } } });
   return map;
 }
@@ -16,7 +16,7 @@ export function parseFenBoard(fen) {
 export class Board {
   constructor(host, o = {}) {
     this.o = { orientation: 'w', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', interactive: false, movableColor: 'both', coords: true, animate: true, set: 'rook', legalTargets: () => [], onMove: () => true, ...o };
-    this.host = host; this.pieces = new Map(); this.sel = null; this.last = []; this.check = null; this.hints = []; this.arrows = []; this.drag = null; this.pos = {}; this.turn = 'w';
+    this.host = host; this.pieces = new Map(); this.sel = null; this.last = []; this.check = null; this.hints = []; this.arrows = []; this.drag = null; this.pos = {}; this.turn = 'w'; this.drop = null; this.dropTargets = [];
     this.root = h('div', { class: 'board', role: 'application', 'aria-label': 'Chess board', tabindex: 0 });
     this.sqLayer = h('div', { class: 'sq-layer' }); this.hlLayer = h('div', { class: 'hl-layer' }); this.pcLayer = h('div', { class: 'pc-layer' });
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.setAttribute('class', 'arrow-layer'); this.svg.setAttribute('viewBox', '0 0 8 8');
@@ -65,7 +65,7 @@ export class Board {
     }
     leaving.forEach(([, el], i) => { if (!used.has(i)) { el.classList.add('gone'); setTimeout(() => el.remove(), animate ? 160 : 0); } });
     for (const [sq, el] of fresh) el.dataset.sq = sq;
-    this.pieces = fresh; this.pos = next; this.last = lastMove || []; this.check = check; this.clearSel(false); this.renderHl();
+    this.pieces = fresh; this.pos = next; this.last = lastMove || []; this.check = check; this.clearSel(false); this.cancelDrop(false); this.renderHl();
   }
   setLast(l) { this.last = l || []; this.renderHl(); }
   setCheck(sq) { this.check = sq; this.renderHl(); }
@@ -77,10 +77,14 @@ export class Board {
     for (const sq of this.last) add(sq, 'last');
     if (this.check) add(this.check, 'check');
     if (this.sel) { add(this.sel, 'sel'); for (const t of this.sel_targets || []) add(t, this.pos[t] ? 'cap' : 'dot'); }
+    for (const t of this.dropTargets) add(t, this.pos[t] ? 'cap' : 'dot');
     for (const sq of this.hints) add(sq, 'hint');
     if (this.pre) { add(this.pre.from, 'pre'); add(this.pre.to, 'pre'); }
     if (this.cursor && document.activeElement === this.root) add(this.cursor, 'cur');
   }
+  /** Crazyhouse: the player picked a piece from their pocket; highlight where it can go. onDrop(type, square) fires on a click or drop there. */
+  startDrop(type, color, targets) { this.clearSel(false); this.drop = { type, color }; this.dropTargets = targets || []; this.renderHl(); }
+  cancelDrop(render = true) { if (!this.drop && !this.dropTargets.length) return; this.drop = null; this.dropTargets = []; if (render) this.renderHl(); }
   clearSel(render = true) { this.sel = null; this.sel_targets = null; if (render) this.renderHl(); }
 
   canMove(sq) { const p = this.pos[sq]; if (p && !this.o.interactive && this.o.canPremove && p.color === this.o.movableColor) return true; if (!p || !this.o.interactive) return false; if (this.o.movableColor !== 'both' && p.color !== this.o.movableColor) return false; return p.color === this.turn || this.o.premove === true || this.o.freeTurn; }
@@ -92,6 +96,7 @@ export class Board {
     if (this.promo) return;
     this.arrows.length && !this.o.keepArrows && !this.drawMode && (this.arrows = [], this.renderArrows());
     const sq = this.sqAt(e); if (!sq) return;
+    if (this.drop) { if (this.dropTargets.includes(sq)) { const d = this.drop; this.cancelDrop(); this.o.onDrop?.(d.type, sq); return; } this.cancelDrop(); }
     if (this.sel && this.sel !== sq && this.sel_targets?.includes(sq)) { this.attempt(this.sel, sq); return; }
     if (this.canMove(sq)) { this.select(sq); const el = this.pieces.get(sq); if (el) { this.drag = { sq, el, id: e.pointerId, moved: false, sx: e.clientX, sy: e.clientY }; this.root.setPointerCapture?.(e.pointerId); } }
     else { this.clearSel(); if (this.pre) this.clearPremove(); }

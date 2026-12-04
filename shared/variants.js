@@ -1,6 +1,6 @@
 // King of the Hill and Three-check. The rules live in Chess (variant property); this file only helps a
 // computer opponent respect them: take an immediate win, and never allow one.
-export const VARIANTS = { koth: 'King of the Hill', '3check': 'Three-check', anti: 'Antichess' };
+export const VARIANTS = { koth: 'King of the Hill', '3check': 'Three-check', anti: 'Antichess', zh: 'Crazyhouse' };
 const HILL = new Set([0x33, 0x34, 0x43, 0x44]);
 
 function winsNow(pos, us, checksBefore, variant) { // call right after `us` made a move

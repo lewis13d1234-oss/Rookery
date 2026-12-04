@@ -4,7 +4,7 @@ const file = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); const errs = []; watchErrors(p, errs, 'v');
   await p.goto('file://' + file + '#/local'); await p.waitForSelector('select[aria-label="Game mode"]');
-  ok(await p.locator('select[aria-label="Game mode"] option').count() === 5, 'two-player page offers five modes');
+  ok(await p.locator('select[aria-label="Game mode"] option').count() === 6, 'two-player page offers six modes');
   await p.selectOption('select[aria-label="Game mode"]', 'koth'); await p.click('button:has-text("Start")'); await p.waitForSelector('.board .piece');
   for (const [a, c] of [['e2', 'e3'], ['e7', 'e6'], ['e1', 'e2'], ['e8', 'e7'], ['e2', 'd3'], ['e7', 'd6'], ['d3', 'd4']]) await clickMove(p, a, c);
   await p.waitForTimeout(400); const t = await p.innerText('body'); ok(/White wins|by reaching the centre/.test(t), 'King of the Hill: king on d4 wins the game');
@@ -40,5 +40,14 @@ const file = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   await p.click('.mode-seg button:has-text("Antichess")'); await p.click('.level >> nth=2'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
   await clickMove(p, 'e2', 'e4'); await p.waitForTimeout(3500); ok((await p.locator('.moves').innerText()).trim().split(/\s+/).length >= 3, 'the computer answers in Antichess');
   ok(errs.length === 0, 'no console errors ' + errs.join(';').slice(0, 300));
+  // Crazyhouse: captured pieces go to the pocket and can be dropped (click the pocket piece, then the square)
+  await p.goto('file://' + file + '#/support'); await p.goto('file://' + file + '#/local'); await p.waitForSelector('select[aria-label="Game mode"]');
+  await p.selectOption('select[aria-label="Game mode"]', 'zh'); await p.click('button:has-text("Start")'); await p.waitForSelector('.board .piece'); ok(await p.locator('.pocket').count() === 2, 'Crazyhouse: both pockets are shown');
+  for (const [f, t] of [['e2', 'e4'], ['d7', 'd5'], ['e4', 'd5'], ['d8', 'd5'], ['b1', 'c3'], ['d5', 'a5'], ['g1', 'f3'], ['g8', 'f6']]) { await clickMove(p, f, t); await p.waitForTimeout(150); }
+  ok(await p.locator('.pocket.bottom .pocket-piece').count() === 1, 'Crazyhouse: the captured pawn is in the pocket');
+  await p.click('.pocket.bottom .pocket-piece'); await p.waitForTimeout(150); ok(await p.locator('.hl.dot').count() > 20, 'Crazyhouse: legal drop squares are highlighted');
+  const box = await p.locator('.board').boundingBox(); await p.mouse.click(box.x + box.width * 4.5 / 8, box.y + box.height * 3.5 / 8); await p.waitForTimeout(300); // e5
+  ok(/P@e5/.test(await p.innerText('.moves')), 'Crazyhouse: the pawn was dropped on e5'); ok(await p.locator('.pocket.bottom .pocket-piece').count() === 0, 'Crazyhouse: the pocket is empty after the drop');
+  ok(errs.length === 0, 'Crazyhouse: no console errors ' + errs.join(';').slice(0, 200));
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

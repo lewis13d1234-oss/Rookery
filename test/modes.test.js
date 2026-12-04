@@ -75,4 +75,22 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
   ok(illegal === 0, 'anti engine: only legal moves'); ok(wins >= 8, 'anti engine beats a random mover (' + wins + '/10)');
   const cap = new Chess('rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'anti'); ok(antiPick(cap, 3).move === 'e4d5', 'anti engine plays the only legal (forced) capture');
   ok(antiPick(new Chess('k7/8/8/8/8/8/8/K7 w - - 0 1', 'anti'), 1) !== null, 'anti engine moves on a bare board'); }
+// Crazyhouse
+{ const pf = (g, d) => { if (!d) return 1; let n = 0; for (const m of g.legalMoves()) { g.make(m); n += pf(g, d - 1); g.unmake(); } return n; };
+  const z = new Chess(undefined, 'zh'); ok(pf(z, 3) === 8902 && pf(z, 4) === 197281, 'crazyhouse perft matches standard chess while nothing has been captured');
+  const fr = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1'; ok(z.fen() === fr, 'crazyhouse start FEN has empty pockets'); const f2 = 'r1bqkbnr/ppp2ppp/2n5/3pp3/4P3/5N2/PPPP1PPP/RNBQKB1R[Pp] w KQkq - 0 4'; ok(new Chess(f2, 'zh').fen() === f2, 'crazyhouse FEN with pockets round-trips');
+  ok(new Chess('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR/Qp w KQkq - 0 1', 'zh').pockets().w.q === 1, 'pockets as a ninth rank are understood');
+  const g = new Chess('1r6/P1k5/8/8/8/8/8/4K3 w - - 0 1', 'zh'); const h0 = g.fen(); g.move('axb8=Q+'); ok(g.fen().includes('Q~') && g.fen().includes('[R]'), 'a promoted piece is marked ~ and the captured rook goes to the pocket');
+  g.move('Kxb8'); ok(g.fen().includes('[Rp]'), 'capturing a promoted queen puts a PAWN in the pocket'); g.undo(); g.undo(); ok(g.fen() === h0, 'undo restores pockets and promoted marks');
+  const c = new Chess('4k3/8/8/8/8/8/8/r3K3[N] w - - 0 1', 'zh'); const dm = c.moves(); ok(dm.includes('N@b1') && dm.includes('N@c1') && dm.includes('N@d1') && !dm.includes('N@e5'), 'in check, drops must block the check');
+  const pw = new Chess('4k3/8/8/8/8/8/8/4K3[P] w - - 0 1', 'zh'); const pm = pw.moves().filter((m) => m.includes('@')); ok(pm.length === 48 && !pm.some((m) => /[18]$/.test(m)), 'pawns cannot be dropped on the first or last rank');
+  const d = new Chess('4k3/8/8/8/8/8/8/4K3[N] w - - 0 1', 'zh'); const mv = d.move('N@e5'); ok(mv && mv.san === 'N@e5' && d.fen().startsWith('4k3/8/8/4N3/') && d.pockets().w.n === 0, 'dropping places the piece and empties the pocket'); ok(d.historyUci()[0] === 'N@e5', 'a drop is N@e5 in UCI');
+  const mate = new Chess('6k1/5ppp/8/8/8/8/8/4K3[R] w - - 0 1', 'zh'); mate.move('R@a8'); ok(mate.status().over && mate.status().result === '1-0', 'a drop can give checkmate');
+  let sd = 77; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let bad = 0, drops = 0;
+  for (let gm = 0; gm < 40; gm++) { const q = new Chess(undefined, 'zh'); const start = q.fen(); let n = 0;
+    for (let i = 0; i < 160 && !q.status().over; i++) { const l = q.moves(); const m = l[Math.floor(rr() * l.length)]; if (m.includes('@')) drops++; if (!q.move(m)) { bad++; break; } n++;
+      const f = q.fen(), pk = q.pockets(); let total = 0; for (const ch of f.split(' ')[0].replace(/\[.*\]/, '')) if (/[pnbrq]/i.test(ch)) total++; for (const col of ['w', 'b']) for (const t of 'pnbrq') total += pk[col][t]; if (total !== 30) { bad++; break; }
+      if (new Chess(f, 'zh').fen() !== f) { bad++; break; } }
+    const sans = q.history(); const rp = Chess.replay(sans, undefined, 'zh'); if (rp.fen() !== q.fen()) bad++; for (let i = 0; i < n; i++) q.undo(); if (q.fen() !== start) bad++; }
+  ok(bad === 0 && drops > 50, 'crazyhouse random games: piece count conserved, FEN round-trips, replay and undo are exact (' + drops + ' drops)'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

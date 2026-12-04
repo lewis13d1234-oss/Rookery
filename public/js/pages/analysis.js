@@ -38,11 +38,11 @@ export default async function analysis(root, ctx) {
   board = new Board(host, { set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: 'both', legalTargets: (sq) => { const g = mk(fenAt(ply)); return g.targets(sq); }, onMove: userMove });
 
   const fenAt = (n) => (G ? G.fens[Math.min(n, G.fens.length - 1)] : START_FEN);
-  const mk = (fen) => new Chess(fen, G?.anti ? 'anti' : null); // Antichess positions can lack a king or leave one exposed
+  const mk = (fen) => new Chess(fen, G?.vr || null); // Antichess positions can lack a king or leave one exposed; Crazyhouse FENs carry pockets
   function setGame(parsed, headers = {}) {
-    const anti = headers.Variant === 'Antichess'; const g = new Chess(parsed.fen || START_FEN, anti ? 'anti' : null); const fens = [g.fen()], ucis = [], sans = [];
+    const anti = headers.Variant === 'Antichess', vr = anti ? 'anti' : headers.Variant === 'Crazyhouse' ? 'zh' : null; const g = new Chess(parsed.fen || START_FEN, vr); const fens = [g.fen()], ucis = [], sans = [];
     for (const s of parsed.moves) { const mv = g.move(s); if (!mv) break; sans.push(mv.san); ucis.push(mv.lan); fens.push(g.fen()); }
-    board.o.kingPromo = anti; G = { anti, headers, moves: sans, ucis, fens, result: parsed.result || '*', start: parsed.fen || START_FEN }; ply = 0; res = []; runTok++; cancelEngine(); running = false;
+    board.o.kingPromo = anti; G = { anti, vr, headers, moves: sans, ucis, fens, result: parsed.result || '*', start: parsed.fen || START_FEN }; ply = 0; res = []; runTok++; cancelEngine(); running = false;
     drawHead(); go(0); run();
   }
   function drawHead() {
@@ -52,7 +52,7 @@ export default async function analysis(root, ctx) {
   }
   function go(n) { if (!G) return; ply = Math.max(0, Math.min(G.moves.length, n)); paint(); }
   function paint() {
-    const fen = fenAt(ply); const g = new Chess(fen); const lm = ply > 0 ? [G.ucis[ply - 1].slice(0, 2), G.ucis[ply - 1].slice(2, 4)] : null;
+    const fen = fenAt(ply); const g = new Chess(fen, G?.vr || null); const lu = ply > 0 ? G.ucis[ply - 1] : null; const lm = lu ? (lu.includes('@') ? [lu.slice(2)] : [lu.slice(0, 2), lu.slice(2, 4)]) : null;
     board.setPosition(fen, { lastMove: lm, check: g.inCheck() ? board.kingSquare(g.turnColor()) : null }); board.setInteractive(true, 'both'); board.o.freeTurn = false;
     moveList(movesEl, G.moves.map((s, i) => s + (res[i + 1]?.cls && ['blunder', 'mistake', 'inaccuracy', 'brilliant', 'missed'].includes(res[i + 1].cls) ? ' ' + CLS[res[i + 1].cls][1] : '')), ply, go, G.start.split(' ')[1], parseInt(G.start.split(' ')[5]) || 1);
     const r = res[ply]; setEval(r ? r.white : null, r); const best = res[ply]?.best; board.setArrows(best && ply < G.moves.length ? [{ from: best.slice(0, 2), to: best.slice(2, 4), color: 'rgba(80,200,120,.85)' }] : []);
@@ -79,7 +79,7 @@ export default async function analysis(root, ctx) {
     svg.addEventListener('click', (e) => { const r = svg.getBoundingClientRect(); go(Math.round(((e.clientX - r.left) / r.width) * (n - 1))); }); graph.append(svg);
   }
   async function run() {
-    if (G?.anti) { clear(sumEl); sumEl.append(h('div', { class: 'card muted' }, 'Engine analysis is not available for Antichess yet. You can still step through the game.')); return; }
+    if (G?.vr) { clear(sumEl); sumEl.append(h('div', { class: 'card muted' }, `Engine analysis is not available for ${G.vr === 'zh' ? 'Crazyhouse' : 'Antichess'} yet. You can still step through the game${G.vr === 'zh' ? ' (pockets are not shown here)' : ''}.`)); return; }
     if (running || !G) return; running = true; const tok = ++runTok; const n = G.fens.length; clear(progress);
     const bar = h('div', { class: 'progress', style: { marginTop: '8px' } }, h('i', { style: { width: '0%' } })); const txt = h('div', { class: 'muted small' }, 'Analysing…'); progress.append(bar, txt, h('button', { class: 'btn small', onclick: () => { runTok++; cancelEngine(); running = false; txt.textContent = 'Analysis stopped.'; } }, 'Stop'));
     res = new Array(n);

@@ -18,7 +18,7 @@ export function moveList(el, sans, cur, onSelect, startTurn = 'w', startNum = 1)
 /** captured pieces & material balance from a FEN → {w: 'string of pieces white captured', b:…, diff} (diff>0 white ahead) */
 export function captured(fen) {
   const start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, have = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
-  for (const ch of fen.split(' ')[0]) { const l = ch.toLowerCase(); if (have.w[l] === undefined) continue; have[ch === l ? 'b' : 'w'][l]++; }
+  for (const ch of fen.split(' ')[0].replace(/\[[^\]]*\]/, '')) { const l = ch.toLowerCase(); if (have.w[l] === undefined) continue; have[ch === l ? 'b' : 'w'][l]++; }
   const out = { w: '', b: '' }; let diff = 0;
   for (const t of ['q', 'r', 'b', 'n', 'p']) {
     const lostB = Math.max(0, start[t] - have.b[t]), lostW = Math.max(0, start[t] - have.w[t]);

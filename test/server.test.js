@@ -189,6 +189,15 @@ try {
     wp.send({ t: 'move', id: gid, uci: 'f1b5' }); const ok2 = await bp.wait((m) => m.t === 'move' && m.id === gid, 3000).catch(() => null); ok(!!ok2, 'anti: the compulsory capture is accepted');
     wp.send({ t: 'resign', id: gid }); await sleep(300); }
 
+  // --- Crazyhouse online: captures fill the pocket, drops are accepted, bad drops are refused
+  { const D = A, E = C; await sleep(400); D.msgs.length = 0; E.msgs.length = 0; D.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'zh' }); E.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'zh' });
+    const gd = await D.wait((m) => m.t === 'game' && m.game?.id && m.game.variant === 'zh'); const gid = gd.game.id; ok(gd.game.variant === 'zh' && /\[\]/.test(gd.game.fen), 'zh: quick match makes a Crazyhouse game with empty pockets');
+    const wp = gd.game.white.name === 'alice' ? D : E, bp = wp === D ? E : D;
+    for (const [u, who] of [['e2e4', wp], ['d7d5', bp], ['e4d5', wp], ['d8d5', bp], ['b1c3', wp], ['d5a5', bp]]) { who.send({ t: 'move', id: gid, uci: u }); await sleep(150); }
+    wp.send({ t: 'move', id: gid, uci: 'P@e5' }); const mv = await bp.wait((m) => m.t === 'move' && m.id === gid && /@/.test(m.uci || ''), 3000).catch(() => null); ok(!!mv && mv.san === 'P@e5', 'zh: a pawn drop from the pocket is accepted');
+    bp.send({ t: 'move', id: gid, uci: 'Q@e6' }); await sleep(400); ok(!wp.msgs.some((m) => m.t === 'move' && m.uci === 'Q@e6'), 'zh: dropping a piece you do not have is refused');
+    wp.send({ t: 'resign', id: gid }); await sleep(300); }
+
   // --- owner tools: mail status, test email, per-mode switches
   { let o = await B.api('GET', '/api/owner/stats'); ok(o.status === 403, 'owner stats are closed to other users');
     o = await A.api('GET', '/api/owner/stats'); ok(o.status === 200 && o.mail === 'outbox' && Array.isArray(o.modesOff) && typeof o.modesToday === 'object', 'owner stats report mail mode and mode counts: ' + o.mail);

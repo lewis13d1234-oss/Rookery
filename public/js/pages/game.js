@@ -1,6 +1,7 @@
 import { h, clear, toast, modal, drawToggle, avatar, roleBadge, communityBadges, userLink, fmtTc, download, confirmBox, promptBox } from '../util.js';
 import { state, get, post, on, sendWs, serverNow } from '../api.js';
 import { Board } from '../board.js';
+import { makePockets } from '../pockets.js';
 import { Chess } from '/shared/chess.js';
 import { soundForMove, play } from '../sound.js';
 import { yourMove, clearMoveAlert } from '../move-alert.js';
@@ -30,6 +31,12 @@ export default async function game(root, ctx) {
     topClock.dataset.c = top; botClock.dataset.c = o;
     if (!board) board = new Board(boardHost, { kingPromo: chess.variant === 'anti', orientation: o, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: false, legalTargets: (sq) => chess.targets(sq), onMove: onUserMove });
     else board.setOrientation(o);
+    if (chess.variant === 'zh') { if (!pockets) pockets = makePockets(board, { set: state.prefs.pieces, onDrop: onUserDrop }); topHolder.append(pockets.top); botHolder.prepend(pockets.bottom); }
+  }
+  let pockets = null;
+  function onUserDrop(type, sq) { // Crazyhouse: drop a pocket piece
+    if (!canMove()) return false; const uci = type.toUpperCase() + '@' + sq, mv = chess.move(uci); if (!mv) return false;
+    soundForMove(mv, chess.inCheck()); sendWs({ t: 'move', id, uci }); refresh(); lastMoveAt = Date.now(); return true;
   }
   async function onUserMove(from, to, promo) {
     if (!canMove()) return false;
@@ -43,10 +50,10 @@ export default async function game(root, ctx) {
 
   function refresh(animate = true) {
     const fen = viewPly == null ? chess.fen() : fenAt(viewPly); const hist = chess.history();
-    const ucis = G.uci; const lastIdx = (viewPly ?? hist.length) - 1; const lm = lastIdx >= 0 && ucis[lastIdx] ? [ucis[lastIdx].slice(0, 2), ucis[lastIdx].slice(2, 4)] : null;
+    const ucis = G.uci; const lastIdx = (viewPly ?? hist.length) - 1; const lu = lastIdx >= 0 ? ucis[lastIdx] : null; const lm = lu ? (lu.includes('@') ? [lu.slice(2)] : [lu.slice(0, 2), lu.slice(2, 4)]) : null;
     const gg = new Chess(fen, chess.variant);
     board.setPosition(fen, { lastMove: lm, check: gg.inCheck() ? board.kingSquare(gg.turnColor()) : null, animate });
-    board.setInteractive(canMove(), mine() || 'w'); board.o.movableColor = mine() || 'w';
+    board.setInteractive(canMove(), mine() || 'w'); board.o.movableColor = mine() || 'w'; board.o.onDrop = onUserDrop; pockets?.update(gg, mine() === 'b' ? 'b' : 'w', canMove() ? mine() : null);
     board.o.canPremove = !!G && G.status === 'active' && !spectating && !!mine() && viewPly == null && chess.turnColor() !== mine() && state.prefs.premove !== false;
     if (!board.o.canPremove && chess.turnColor() !== mine()) board.clearPremove();
     moveList(movesEl, hist, viewPly ?? hist.length, goto, G.startFen.split(' ')[1], parseInt(G.startFen.split(' ')[5]) || 1);
@@ -99,8 +106,8 @@ export default async function game(root, ctx) {
   function applyFull(g) {
     G = g; chess = new Chess(g.startFen); chess.variant = g.variant || null; for (const s of g.moves) chess.move(s);
     clocks = g.clocks; running = g.clockRunning; turn = g.turn; clockAt = g.serverNow - 0; clockAt = serverNow();
-    info.textContent = `${chess.c960 ? '🎲 Chess960 · ' : chess.variant === 'koth' ? '⛰ King of the Hill · ' : chess.variant === 'anti' ? '☠ Antichess · ' : chess.variant === '3check' ? `③ Three-check (W ${chess.checks[0]}/3, B ${chess.checks[1]}/3) · ` : ''}${g.rated ? 'Rated' : 'Casual'} · ${fmtTc(g.tc.initial / 60 >= 1 ? g.tc.initial : g.tc.initial, g.tc.inc)} ${g.tc.initial >= 60 ? '' : ''}· ${g.cat}${g.private ? ' · private' : ''}${g.spectators ? ' · 👁 ' + g.spectators : ''}`;
-    info.textContent = `${chess.c960 ? '🎲 Chess960 · ' : chess.variant === 'koth' ? '⛰ King of the Hill · ' : chess.variant === 'anti' ? '☠ Antichess · ' : chess.variant === '3check' ? `③ Three-check (W ${chess.checks[0]}/3, B ${chess.checks[1]}/3) · ` : ''}${g.rated ? 'Rated' : 'Casual'} ${g.cat} · ${g.tc.initial / 60}+${g.tc.inc}${g.private ? ' · private' : ''}${g.spectators ? ' · 👁 ' + g.spectators : ''}`;
+    info.textContent = `${chess.c960 ? '🎲 Chess960 · ' : chess.variant === 'koth' ? '⛰ King of the Hill · ' : chess.variant === 'anti' ? '☠ Antichess · ' : chess.variant === 'zh' ? '♞ Crazyhouse · ' : chess.variant === '3check' ? `③ Three-check (W ${chess.checks[0]}/3, B ${chess.checks[1]}/3) · ` : ''}${g.rated ? 'Rated' : 'Casual'} · ${fmtTc(g.tc.initial / 60 >= 1 ? g.tc.initial : g.tc.initial, g.tc.inc)} ${g.tc.initial >= 60 ? '' : ''}· ${g.cat}${g.private ? ' · private' : ''}${g.spectators ? ' · 👁 ' + g.spectators : ''}`;
+    info.textContent = `${chess.c960 ? '🎲 Chess960 · ' : chess.variant === 'koth' ? '⛰ King of the Hill · ' : chess.variant === 'anti' ? '☠ Antichess · ' : chess.variant === 'zh' ? '♞ Crazyhouse · ' : chess.variant === '3check' ? `③ Three-check (W ${chess.checks[0]}/3, B ${chess.checks[1]}/3) · ` : ''}${g.rated ? 'Rated' : 'Casual'} ${g.cat} · ${g.tc.initial / 60}+${g.tc.inc}${g.private ? ' · private' : ''}${g.spectators ? ' · 👁 ' + g.spectators : ''}`;
     if (g.status === 'waiting') { showWaiting(); return; } clear(waitBox);
     build(); refresh(false); showEnd(); if (g.status === 'active') status.textContent = ''; else status.textContent = '';
     ctx.setTitle(`${g.white.name} vs ${g.black.name}`);

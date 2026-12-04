@@ -304,3 +304,10 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .badge-explain { text-align: center; } .badge-big { --tone: #7a8aa0; font-size: 2.6rem; width: 84px; height: 84px; margin: 4px auto 10px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--tone) 22%, transparent); border: 2px solid color-mix(in srgb, var(--tone) 60%, transparent); }
 .badge-big.green { --tone: #2fbf71; } .badge-big.orange { --tone: #f08a24; } .badge-big.blue { --tone: #3e8bff; } .badge-big.purple { --tone: #a35cff; } .badge-big.gold { --tone: #e0b020; } .badge-big.pink { --tone: #ff5fa2; }
 .danger-zone { border-color: color-mix(in srgb, var(--bad, #e5484d) 50%, var(--line)); }
+/* ---- Crazyhouse pockets ---- */
+.pocket { display: flex; gap: 6px; align-items: center; min-height: 48px; padding: 4px 8px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); flex-wrap: wrap; }
+.pocket-piece { position: relative; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: grab; touch-action: none; }
+.pocket-piece svg, .pocket-piece .pp { display: block; width: 100%; height: 100%; } .pocket-piece.idle { cursor: default; opacity: .85; }
+.pocket-piece.picked, .pocket-piece:not(.idle):hover { background: color-mix(in srgb, var(--accent, #e0a33e) 22%, transparent); border-color: var(--accent, #e0a33e); }
+.pocket-piece .pn { position: absolute; right: 1px; bottom: -2px; font-size: .72rem; font-weight: 800; padding: 0 4px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); }
+.pocket-ghost { position: fixed; width: 56px; height: 56px; margin: -28px 0 0 -28px; pointer-events: none; z-index: 9999; opacity: .92; } .pocket-ghost svg { width: 100%; height: 100%; }
