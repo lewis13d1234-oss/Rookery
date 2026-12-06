@@ -311,3 +311,30 @@ kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 8px; borde
 .pocket-piece.picked, .pocket-piece:not(.idle):hover { background: color-mix(in srgb, var(--accent, #e0a33e) 22%, transparent); border-color: var(--accent, #e0a33e); }
 .pocket-piece .pn { position: absolute; right: 1px; bottom: -2px; font-size: .72rem; font-weight: 800; padding: 0 4px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); }
 .pocket-ghost { position: fixed; width: 56px; height: 56px; margin: -28px 0 0 -28px; pointer-events: none; z-index: 9999; opacity: .92; } .pocket-ghost svg { width: 100%; height: 100%; }
+
+/* ---------- menu polish ---------- */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: visible; max-width: 100%; }
+.seg button { border: 1px solid transparent; border-right: 1px solid transparent; background: transparent; color: var(--muted); padding: 8px 14px; border-radius: 10px; cursor: pointer; font: 600 .9rem var(--font); transition: background .15s, color .15s, transform .08s, box-shadow .15s; white-space: nowrap; }
+.seg button:last-child { border: 1px solid transparent; }
+.seg button:hover { background: var(--card2); color: var(--text); }
+.seg button:active { transform: scale(.97); }
+.seg button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.seg button.active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent); }
+.tabs { gap: 6px; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+.tab { border-radius: 10px 10px 0 0; transition: background .15s, color .15s; } .tab:hover { background: var(--card); }
+.search-input { width: 170px; } .search-input:focus { width: 240px; }
+.main-nav a { transition: background .15s, color .15s; }
+.user-btn { transition: border-color .15s, background .15s; } .user-btn:hover { border-color: var(--accent); background: var(--card2); }
+.user-menu { top: calc(100% + 8px); min-width: 200px; padding: 8px; border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); animation: menupop .14s ease-out; transform-origin: top right; }
+@keyframes menupop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.user-menu a, .user-menu button { padding: 10px 14px; font-weight: 600; font-size: .94rem; }
+.user-menu a:hover, .user-menu button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.user-menu a:last-child, .user-menu button:last-child { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.search-results { border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+.drawer { padding: 16px 12px; gap: 4px; box-shadow: 10px 0 40px rgba(0,0,0,.4); }
+.drawer a { padding: 13px 16px; border-left: 3px solid transparent; transition: background .15s; }
+.drawer a.active { background: color-mix(in srgb, var(--accent) 14%, transparent); border-left-color: var(--accent); }
+.tabbar a.active { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+.card { transition: border-color .15s, box-shadow .15s; }
+@media (max-width: 640px) { .seg { display: flex; } .seg button { flex: 1 1 auto; padding: 9px 10px; } }
