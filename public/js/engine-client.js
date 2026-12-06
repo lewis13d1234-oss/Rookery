@@ -23,6 +23,7 @@ function ensure() {
 }
 function call(msg) { const id = ++seq; return new Promise((res, rej) => { pending.set(id, { res, rej }); ensure().postMessage({ id, ...msg }); }); }
 export const engineMove = (fen, level, cap) => call({ op: 'move', fen, level, cap });
+export const genMove = (fen, level, variant) => call({ op: 'gen', fen, level, variant });
 export const antiMove = (fen, level) => call({ op: 'anti', fen, level });
 export const analyse = (fen, { depth = 10, movetime = 800 } = {}) => call({ op: 'analyse', fen, depth, movetime });
 export const rootScores = (fen, depth = 4) => call({ op: 'root', fen, depth });

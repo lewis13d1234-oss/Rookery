@@ -5,7 +5,7 @@ const base = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const pieces = () => p.locator('.board .piece').count();
   await p.goto(base + '#/play/computer'); await p.waitForSelector('.level');
-  ok(await p.locator('.mode-seg button').count() === 8, 'eight game modes are offered');
+  ok(await p.locator('.mode-seg button').count() === 10, 'ten game modes are offered');
   ok(await p.locator('h3:has-text("Who starts without the piece?")').isHidden(), 'odds chooser hidden for standard');
   await p.click('.mode-seg button:has-text("Queen odds")'); ok(await p.locator('h3:has-text("Who starts without the piece?")').isVisible(), 'odds chooser appears for odds modes');
   await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');

@@ -1,5 +1,6 @@
 import { Chess, START_FEN } from '../shared/chess.js';
 import { antiPick } from '../shared/antiengine.js';
+import { genPick } from '../shared/genengine.js';
 import { variantPick } from '../shared/variants.js';
 import { chess960Back, chess960Fen, modeFen, MODES } from '../shared/modes.js';
 let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : (fail++, console.log('FAIL', n)); };
@@ -105,4 +106,13 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
   let sd = 5; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let bad = 0, fin = 0;
   for (let gm = 0; gm < 60; gm++) { const g = new Chess('8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1', 'race'); for (let i = 0; i < 300 && !g.status().over; i++) { const l = g.moves(); if (!l.length) break; if (!g.move(l[Math.floor(rr() * l.length)])) { bad++; break; } if (g.inCheck()) { bad++; break; } } if (g.status().over) fin++; }
   ok(bad === 0 && fin > 0, 'racing kings random games: never in check, and they finish (' + fin + '/60)'); }
+  { // computer opponent for Crazyhouse and Racing Kings
+    for (const [v, fen] of [['zh', undefined], ['race', '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1']]) {
+      const g = new Chess(fen, v); let bad = 0, n = 0;
+      while (n < 120 && !g.status().over) { const r = genPick(g, 2); if (!r || !g.move(r.move)) { bad++; break; } n++; }
+      ok(bad === 0 && n > 10, v + ' computer: plays only legal moves (' + n + ' plies)');
+    }
+    const z = new Chess('4k3/8/8/8/8/8/8/3QK3[Q] w - - 0 1', 'zh'); ok(!!genPick(z, 3).move, 'zh computer: moves with a pocket piece');
+    const r1 = new Chess('8/8/8/8/8/k7/8/K7 w - - 0 1', 'race'); ok(genPick(r1, 3).move.length >= 4, 'racing kings computer: moves from an open position');
+  }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

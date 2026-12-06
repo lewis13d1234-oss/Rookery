@@ -3,12 +3,13 @@ import { state, post } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
 import { MODES, ODDS, RULE_VARIANTS, modeInfo, modeFen } from '/shared/modes.js';
+const GEN = new Set(['zh', 'race']);
 import { variantPick } from '/shared/variants.js';
 import { toPgn } from '/shared/pgn.js';
 import { soundForMove, play } from '../sound.js';
 import { makeCoach, COACHES, coachPref, setCoachPref } from '../coach.js';
 import { persona, quip, saying } from '../personas.js';
-import { engineMove, antiMove, analyse, cancelEngine, coachScores, LEVELS } from '../engine-client.js';
+import { engineMove, antiMove, genMove, analyse, cancelEngine, coachScores, LEVELS } from '../engine-client.js';
 import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from '../game-ui.js';
 
 const TCS = [['No clock', 0, 0], ['1+0', 60, 0], ['3+2', 180, 2], ['5+0', 300, 0], ['10+0', 600, 0], ['15+10', 900, 10]];
@@ -103,8 +104,8 @@ function playGame(root, ctx, o) {
     if (over || chess.turnColor() !== cpuColor) return; thinking = true; const my = ++token; status.textContent = 'Computer is thinking…'; refresh(false);
     const t0 = Date.now(); const cap = o.initial ? Math.max(150, Math.min(3000, clocks[cpuColor === 'w' ? 0 : 1] / 25)) : null;
     try {
-      const r = o.mode === 'anti' ? await antiMove(chess.fen(), LEVELS.findIndex((l) => l.id === o.level) + 1 || 3) : await engineMove(chess.fen(), o.level, cap); if (dead || my !== token) return;
-      if (chess.variant && o.mode !== 'anti' && r?.move) r.move = variantPick(chess, r.move, await coachScores(chess.fen(), 3).catch(() => null)); if (dead || my !== token) return;
+      const lv = LEVELS.findIndex((l) => l.id === o.level) + 1 || 3; const r = o.mode === 'anti' ? await antiMove(chess.fen(), lv) : GEN.has(o.mode) ? await genMove(chess.fen(), lv, o.mode) : await engineMove(chess.fen(), o.level, cap); if (dead || my !== token) return;
+      if (chess.variant && o.mode !== 'anti' && !GEN.has(o.mode) && r?.move) r.move = variantPick(chess, r.move, await coachScores(chess.fen(), 3).catch(() => null)); if (dead || my !== token) return;
       const wait = Math.max(0, 350 - (Date.now() - t0)); await new Promise((s) => setTimeout(s, wait)); if (dead || my !== token) return;
       thinking = false; status.textContent = '';
       if (!r?.move) return; const mv = chess.move(r.move); if (!mv) return;
@@ -112,7 +113,7 @@ function playGame(root, ctx, o) {
       afterMove(mv);
     } catch (e) { thinking = false; if (e.message !== 'cancelled') { status.textContent = ''; toast(e.message, 'error'); } }
   }
-  async function hint() { status.textContent = 'Thinking about a hint…'; try { const r = o.mode === 'anti' ? await antiMove(chess.fen(), 6) : await analyse(chess.fen(), { depth: 9, movetime: 700 }); status.textContent = ''; if (r.move) { if (o.mode !== 'anti') r.move = variantPick(chess, r.move); board.setArrows([{ from: r.move.slice(0, 2), to: r.move.slice(2, 4) }]); board.o.keepArrows = true; hintArrow = true; } } catch { status.textContent = ''; } }
+  async function hint() { status.textContent = 'Thinking about a hint…'; try { const r = o.mode === 'anti' ? await antiMove(chess.fen(), 6) : GEN.has(o.mode) ? await genMove(chess.fen(), 6, o.mode) : await analyse(chess.fen(), { depth: 9, movetime: 700 }); status.textContent = ''; if (r.move) { if (o.mode !== 'anti' && !GEN.has(o.mode)) r.move = variantPick(chess, r.move); board.setArrows([{ from: r.move.slice(0, 2), to: r.move.slice(2, 4) }]); board.o.keepArrows = true; hintArrow = true; } } catch { status.textContent = ''; } }
   function takeback() { if (thinking) return; board.clearPremove(); token++; const n = chess.turnColor() === o.human ? 2 : 1; for (let i = 0; i < n; i++) chess.undo(); viewPly = null; board.setArrows([]); refresh(false); }
   async function offerDraw() {
     status.textContent = 'Computer is considering your draw offer…';
