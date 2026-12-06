@@ -1,14 +1,14 @@
 // Server-authoritative live games: clocks, move validation, draws, resign, rematch, spectators, matchmaking, chat.
 import crypto from 'node:crypto';
 import { Chess, START_FEN } from '../shared/chess.js';
-import { chess960Fen } from '../shared/modes.js';
+import { chess960Fen, RACE_FEN } from '../shared/modes.js';
 import { sortBadges } from '../shared/badges.js';
-const VARS = new Set(['chess960', 'koth', '3check', 'anti', 'zh']);
+const VARS = new Set(['chess960', 'koth', '3check', 'anti', 'zh', 'race']);
 const varOf = (m) => (m && VARS.has(m.variant) ? m.variant : '');
 export const modesOff = new Set();
 export const setModesOff = (csv) => { modesOff.clear(); for (const v of String(csv || '').split(',')) if (VARS.has(v)) modesOff.add(v); };
-const rulesOf = (v) => (v === 'koth' || v === '3check' || v === 'anti' || v === 'zh' ? v : null);
-const fenOf = (v) => (v === 'chess960' ? chess960Fen() : START_FEN);
+const rulesOf = (v) => (v === 'koth' || v === '3check' || v === 'anti' || v === 'zh' || v === 'race' ? v : null);
+const fenOf = (v) => (v === 'chess960' ? chess960Fen() : v === 'race' ? RACE_FEN : START_FEN);
 import { q, tx } from './db.js';
 import { send, sendUser, socketsOf, isOnline } from './hub.js';
 import { categoryFor, getRating, rateGame, recordUnrated, checkGameAchievements, nameOf } from './core.js';
@@ -280,7 +280,7 @@ function actionRematch(g, uid, accept) {
   emit(g, { t: 'rematch', id: g.id, rematch: g.rematch });
   if (g.rematch.w && g.rematch.b) {
     if (activeGameOf(g.white.id, g.id) || activeGameOf(g.black.id, g.id)) throw new Error('A player already has a game in progress');
-    const ng = createGame({ white: g.black, black: g.white, tc: g.tc, rated: g.rated, private: g.private, startFen: fenOf(g.chess.c960 ? 'chess960' : ''), variant: g.variant });
+    const ng = createGame({ white: g.black, black: g.white, tc: g.tc, rated: g.rated, private: g.private, startFen: fenOf(g.variant === 'race' ? 'race' : g.chess.c960 ? 'chess960' : ''), variant: g.variant });
     g.rematch = { w: false, b: false };
     emit(g, { t: 'rematch_game', id: g.id, newId: ng.id });
   }

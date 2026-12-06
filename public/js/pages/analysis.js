@@ -40,7 +40,7 @@ export default async function analysis(root, ctx) {
   const fenAt = (n) => (G ? G.fens[Math.min(n, G.fens.length - 1)] : START_FEN);
   const mk = (fen) => new Chess(fen, G?.vr || null); // Antichess positions can lack a king or leave one exposed; Crazyhouse FENs carry pockets
   function setGame(parsed, headers = {}) {
-    const anti = headers.Variant === 'Antichess', vr = anti ? 'anti' : headers.Variant === 'Crazyhouse' ? 'zh' : null; const g = new Chess(parsed.fen || START_FEN, vr); const fens = [g.fen()], ucis = [], sans = [];
+    const anti = headers.Variant === 'Antichess', vr = anti ? 'anti' : headers.Variant === 'Crazyhouse' ? 'zh' : headers.Variant === 'Racing Kings' ? 'race' : null; const g = new Chess(parsed.fen || START_FEN, vr); const fens = [g.fen()], ucis = [], sans = [];
     for (const s of parsed.moves) { const mv = g.move(s); if (!mv) break; sans.push(mv.san); ucis.push(mv.lan); fens.push(g.fen()); }
     board.o.kingPromo = anti; G = { anti, vr, headers, moves: sans, ucis, fens, result: parsed.result || '*', start: parsed.fen || START_FEN }; ply = 0; res = []; runTok++; cancelEngine(); running = false;
     drawHead(); go(0); run();
@@ -79,7 +79,7 @@ export default async function analysis(root, ctx) {
     svg.addEventListener('click', (e) => { const r = svg.getBoundingClientRect(); go(Math.round(((e.clientX - r.left) / r.width) * (n - 1))); }); graph.append(svg);
   }
   async function run() {
-    if (G?.vr) { clear(sumEl); sumEl.append(h('div', { class: 'card muted' }, `Engine analysis is not available for ${G.vr === 'zh' ? 'Crazyhouse' : 'Antichess'} yet. You can still step through the game${G.vr === 'zh' ? ' (pockets are not shown here)' : ''}.`)); return; }
+    if (G?.vr) { clear(sumEl); sumEl.append(h('div', { class: 'card muted' }, `Engine analysis is not available for ${{ zh: 'Crazyhouse', anti: 'Antichess', race: 'Racing Kings' }[G.vr]} yet. You can still step through the game${G.vr === 'zh' ? ' (pockets are not shown here)' : ''}.`)); return; }
     if (running || !G) return; running = true; const tok = ++runTok; const n = G.fens.length; clear(progress);
     const bar = h('div', { class: 'progress', style: { marginTop: '8px' } }, h('i', { style: { width: '0%' } })); const txt = h('div', { class: 'muted small' }, 'Analysing…'); progress.append(bar, txt, h('button', { class: 'btn small', onclick: () => { runTok++; cancelEngine(); running = false; txt.textContent = 'Analysis stopped.'; } }, 'Stop'));
     res = new Array(n);

@@ -33,6 +33,7 @@ export const BADGES = [
   { id: 'variants', icon: '\ud83e\udded', name: 'Variant Explorer', tone: 'purple', desc: 'Tries every game mode: Chess960, King of the Hill, Three-check and more.' },
   { id: 'chess960', icon: '\ud83c\udfb2', name: 'Chess960 Fan', tone: 'pink', desc: 'Loves shuffled starting positions.' },
   { id: 'dropper', icon: '\ud83e\ude82', name: 'Crazyhouse Fan', tone: 'pink', desc: 'Loves dropping captured pieces back onto the board.' },
+  { id: 'racer', icon: '\ud83c\udfc1', name: 'Racing Kings Fan', tone: 'pink', desc: 'Races kings across the board without ever giving check.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));

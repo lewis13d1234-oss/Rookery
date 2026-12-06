@@ -428,7 +428,7 @@ export class Chess {
   makeLegal(m) {
     const us = this.turn;
     this.make(m);
-    if (this.isAttacked(this.kings[us], us ^ 1)) { this.unmake(); return false; }
+    if (this.isAttacked(this.kings[us], us ^ 1) || (this.variant === 'race' && this.isAttacked(this.kings[us ^ 1], us))) { this.unmake(); return false; } // Racing Kings: nobody may give check either
     return true;
   }
 
@@ -705,6 +705,11 @@ export class Chess {
   variantResult() {
     if (this.variant === 'koth') {
       for (const c of [this.turn ^ 1, this.turn]) if (HILL.has(this.kings[c])) return { over: true, result: c ? '0-1' : '1-0', reason: 'hill' };
+    } else if (this.variant === 'race') { // first king to the eighth rank wins; if White gets there first, Black gets one reply to draw
+      const w = (this.kings[0] >> 4) === 7, b = (this.kings[1] >> 4) === 7;
+      if (w && b) return { over: true, result: '1/2-1/2', reason: 'goal' };
+      if (b) return { over: true, result: '0-1', reason: 'goal' };
+      if (w && this.turn === 0) return { over: true, result: '1-0', reason: 'goal' };
     } else if (this.variant === 'anti') {
       if (!this.antiMoves().length) return { over: true, result: this.turn ? '0-1' : '1-0', reason: 'antiwin' };
     } else if (this.variant === '3check') {

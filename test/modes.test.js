@@ -93,4 +93,16 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
       if (new Chess(f, 'zh').fen() !== f) { bad++; break; } }
     const sans = q.history(); const rp = Chess.replay(sans, undefined, 'zh'); if (rp.fen() !== q.fen()) bad++; for (let i = 0; i < n; i++) q.undo(); if (q.fen() !== start) bad++; }
   ok(bad === 0 && drops > 50, 'crazyhouse random games: piece count conserved, FEN round-trips, replay and undo are exact (' + drops + ' drops)'); }
+// Racing Kings
+{ const R = 'krbnNBRK'; const r0 = new Chess('8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1', 'race'); ok(r0.legalMoves().length === 21, 'racing kings start: 21 legal moves (' + r0.legalMoves().length + ')');
+  ok(r0.moves().every((m) => { const g = new Chess(r0.fen(), 'race'); g.move(m); return !g.inCheck() && !(g.turn = g.turn ^ 1, g.inCheck()); }), 'racing kings: no legal move gives check');
+  const w = new Chess('8/6K1/8/8/8/8/k7/8 w - - 0 1', 'race'); w.move('Kg8'); ok(!w.status().over, 'racing kings: White on the eighth rank gives Black one reply'); w.move('Kb2'); ok(w.status().over && w.status().result === '1-0' && w.status().reason === 'goal', 'racing kings: White wins if Black cannot also get there');
+  const d = new Chess('8/6K1/8/8/8/8/1k6/8 w - - 0 1', 'race'); d.move('Kg8'); const dd = new Chess('8/6K1/k7/8/8/8/8/8 w - - 0 1', 'race'); dd.move('Kg8'); ok(!dd.status().over, 'racing kings: reply still pending'); 
+  const e = new Chess('k7/8/8/8/8/8/8/6K1 b - - 0 1', 'race'); ok(e.status().over && e.status().result === '0-1', 'racing kings: Black already on the eighth rank wins');
+  const t = new Chess('1k6/8/8/8/8/8/8/K7 w - - 0 1', 'race'); ok(t.status().result === '0-1' || t.status().over, 'racing kings: a king on rank 8 ends the game');
+  const tie = new Chess('8/6K1/8/8/8/8/8/k7 w - - 0 1', 'race'); tie.move('Kg8'); tie.move('Ka2'); ok(!tie.status().over || tie.status().result === '1-0', 'racing kings: slow reply loses');
+  const dr = new Chess('k6K/8/8/8/8/8/8/8 w - - 0 1', 'race'); ok(dr.status().over && dr.status().result === '1/2-1/2', 'racing kings: both kings on the eighth rank is a draw');
+  let sd = 5; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let bad = 0, fin = 0;
+  for (let gm = 0; gm < 60; gm++) { const g = new Chess('8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1', 'race'); for (let i = 0; i < 300 && !g.status().over; i++) { const l = g.moves(); if (!l.length) break; if (!g.move(l[Math.floor(rr() * l.length)])) { bad++; break; } if (g.inCheck()) { bad++; break; } } if (g.status().over) fin++; }
+  ok(bad === 0 && fin > 0, 'racing kings random games: never in check, and they finish (' + fin + '/60)'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

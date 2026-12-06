@@ -9,8 +9,8 @@ const remember = (o) => { try { localStorage.setItem(KEY, o ? 'open' : 'min'); }
 const sec = (title, openByDefault, ...kids) => { const d = h('details', { class: 'op-sec' }, h('summary', null, title), ...kids); d.open = (() => { try { const v = localStorage.getItem('rk_op_' + title); return v == null ? openByDefault : v === '1'; } catch { return openByDefault; } })(); d.addEventListener('toggle', () => { try { localStorage.setItem('rk_op_' + title, d.open ? '1' : '0'); } catch { /* ignore */ } }); return d; };
 const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 90 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
 let lookedUp = '';
-const MODES = [['chess960', '🎲 Chess960'], ['koth', '⛰ King of the Hill'], ['3check', '③ Three-check'], ['anti', '☠ Antichess'], ['zh', '♞ Crazyhouse'], ['team', '🤝 2v2 team chess']];
-const TAG = { chess960: '🎲 960', koth: '⛰ KotH', '3check': '③ 3-check', anti: '☠ Anti', zh: '♞ Zh' };
+const MODES = [['chess960', '🎲 Chess960'], ['koth', '⛰ King of the Hill'], ['3check', '③ Three-check'], ['anti', '☠ Antichess'], ['zh', '♞ Crazyhouse'], ['race', '🏁 Racing Kings'], ['team', '🤝 2v2 team chess']];
+const TAG = { chess960: '🎲 960', koth: '⛰ KotH', '3check': '③ 3-check', anti: '☠ Anti', zh: '♞ Zh', race: '🏁 Race' };
 
 async function render() {
   clear(body); if (!open) return;

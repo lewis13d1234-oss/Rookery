@@ -224,7 +224,7 @@ route('GET', '/api/games/:id/pgn', { auth: false }, ({ params }) => {
 import { toPgn } from '../shared/pgn.js';
 function gamePgn(r) {
   const res = r.result || '*';
-  return toPgn({ headers: { Event: `Rookery ${r.rated ? 'rated' : 'casual'} ${r.category}`, Site: 'Rookery', ...(r.variant ? { Variant: ({ koth: 'King of the Hill', '3check': 'Three-check', anti: 'Antichess', zh: 'Crazyhouse' })[r.variant] } : {}), Date: new Date(r.created_at).toISOString().slice(0, 10).replace(/-/g, '.'), White: r.white_name, Black: r.black_name, TimeControl: `${r.tc_initial}+${r.tc_inc}`, Termination: r.reason || '', ...(r.white_rating_before ? { WhiteElo: Math.round(r.white_rating_before), BlackElo: Math.round(r.black_rating_before) } : {}) }, moves: JSON.parse(r.moves), result: res, fen: r.start_fen });
+  return toPgn({ headers: { Event: `Rookery ${r.rated ? 'rated' : 'casual'} ${r.category}`, Site: 'Rookery', ...(r.variant ? { Variant: ({ koth: 'King of the Hill', '3check': 'Three-check', anti: 'Antichess', zh: 'Crazyhouse', race: 'Racing Kings' })[r.variant] } : {}), Date: new Date(r.created_at).toISOString().slice(0, 10).replace(/-/g, '.'), White: r.white_name, Black: r.black_name, TimeControl: `${r.tc_initial}+${r.tc_inc}`, Termination: r.reason || '', ...(r.white_rating_before ? { WhiteElo: Math.round(r.white_rating_before), BlackElo: Math.round(r.black_rating_before) } : {}) }, moves: JSON.parse(r.moves), result: res, fen: r.start_fen });
 }
 route('GET', '/api/users/:name/insights', { auth: false }, ({ params }) => {
   const u = userByName(params.name);
@@ -252,7 +252,7 @@ route('POST', '/api/games/computer', { auth: 'user', rl: ['aigame', 60, 3600_000
   active(user);
   const sans = Array.isArray(body.moves) ? body.moves.slice(0, 600).map(String) : null; if (!sans?.length) throw bad('No moves');
   const startFen = typeof body.fen === 'string' ? body.fen : START_FEN;
-  const variant = ['koth', '3check', 'anti', 'zh'].includes(body.variant) ? body.variant : null;
+  const variant = ['koth', '3check', 'anti', 'zh', 'race'].includes(body.variant) ? body.variant : null;
   let c; try { c = Chess.replay(sans, startFen, variant); } catch { throw bad('Game contains an illegal move'); }
   const level = vInt(body.level, { min: 1, max: 6, field: 'Level' }); const color = body.color === 'b' ? 'b' : 'w';
   const st = c.status(); let result = ['1-0', '0-1', '1/2-1/2'].includes(body.result) ? body.result : '*'; let reason = String(body.reason || '').slice(0, 30);
@@ -594,7 +594,7 @@ route('POST', '/api/owner/users/:name/kick', { auth: 'user' }, ({ user, params }
   needOwner(user); const t = userByName(params.name); if (t.id === user.id) throw bad('Not yourself'); q.run('DELETE FROM sessions WHERE user_id=?', t.id);
   let n = 0; for (const ws of hub.all) if (ws.user && ws.user.id === t.id) { try { ws.close(4000, 'signed out by the owner'); } catch {} n++; } audit(user, 'owner:kick', t.username); return { ok: true, connections: n };
 });
-const MODE_IDS = ['chess960', 'koth', '3check', 'anti', 'zh', 'team'];
+const MODE_IDS = ['chess960', 'koth', '3check', 'anti', 'zh', 'race', 'team'];
 function modesToday(since) {
   const out = {}; for (const r of q.all("SELECT variant v, COUNT(*) n FROM games WHERE variant IS NOT NULL AND created_at>? GROUP BY variant", since)) out[r.v] = r.n;
   out.chess960 = q.get("SELECT COUNT(*) n FROM games WHERE ai_level IS NULL AND variant IS NULL AND created_at>? AND start_fen NOT LIKE 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR %'", since).n;
