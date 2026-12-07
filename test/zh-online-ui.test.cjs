@@ -12,7 +12,8 @@ async function user(b, name) {
   for (const p of [a, c]) { await p.goto(base + '#/play'); await p.waitForSelector('button:has-text("Crazyhouse")'); await p.click('button:has-text("Crazyhouse")'); await p.locator('.tc-groups button').first().click(); }
   for (const p of [a, c]) await p.waitForSelector('.board .piece', { timeout: 10000 });
   ok(await a.locator('.pocket').count() === 2 && await c.locator('.pocket').count() === 2, 'both players see pockets');
-  const wp = /Your move/i.test(await a.innerText('body')) || (await a.locator('.player-strip').first().innerText()).includes('zhblack') ? a : c; const bp = wp === a ? c : a;
+  const isWhite = (p) => p.locator('.piece[data-sq="e1"]').first().evaluate((el) => /, 700%/.test(el.style.transform));
+  const wp = (await isWhite(a)) ? a : c; const bp = wp === a ? c : a;
   const step = async (p, f, t) => { await clickMove(p, f, t, p === wp ? 'w' : 'b'); await p.waitForTimeout(350); };
   await step(wp, 'e2', 'e4'); await step(bp, 'd7', 'd5'); await step(wp, 'e4', 'd5'); await step(bp, 'd8', 'd5'); await step(wp, 'b1', 'c3'); await step(bp, 'd5', 'a5'); await step(wp, 'g1', 'f3'); await step(bp, 'g8', 'f6');
   ok(await wp.locator('.pocket.bottom .pocket-piece').count() === 1, 'White has the captured pawn in their pocket'); ok(await bp.locator('.pocket.top .pocket-piece').count() === 1, 'Black sees White\'s pocket too');
