@@ -15,7 +15,7 @@ import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from
 const TCS = [['No clock', 0, 0], ['1+0', 60, 0], ['3+2', 180, 2], ['5+0', 300, 0], ['10+0', 600, 0], ['15+10', 900, 10]];
 export default async function computer(root, ctx) {
   ctx.setTitle('Play the computer'); ctx.wide();
-  let level = +localStorage.getItem('rk_level') || 3, color = 'w', tcIdx = 0, mode = 'standard', oddsCpu = true, n960 = Math.floor(Math.random() * 960);
+  let level = +localStorage.getItem('rk_level') || 3, color = 'w', tcIdx = 0, mode = MODES.some((x) => x.id === ctx.query?.mode) ? ctx.query.mode : 'standard', oddsCpu = true, n960 = Math.floor(Math.random() * 960);
   const setup = h('div', { class: 'card setup' });
   const modeBox = h('div', { class: 'seg mode-seg' }), modeNote = h('p', { class: 'muted small' }), oddsBox = h('div', { class: 'seg' }), coachBox = h('div', { class: 'seg coach-seg' }), levelBox = h('div', { class: 'levels' }), colorBox = h('div', { class: 'seg' }), tcBox = h('div', { class: 'seg' });
   const oddsLabel = h('h3', { style: { marginTop: '16px' } }, 'Who starts without the piece?');

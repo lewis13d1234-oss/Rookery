@@ -22,10 +22,10 @@ function mini(fen) {
 }
 
 export default async function variants(root, ctx) {
-  ctx.setTitle('Game modes'); const cfg = await get('/api/config').catch(() => ({})); const online = cfg.static ? '#/online' : '#/play';
+  ctx.setTitle('Game modes'); const cfg = await get('/api/config').catch(() => ({})); const online = cfg.static ? '#/online' : '#/play', two = cfg.static ? '#/local' : '#/play/local';
   root.append(h('a', { href: '#/learn' }, '← Learn'), h('h1', null, 'Game modes'), h('p', { class: 'muted' }, 'Every mode is free and works online, against the computer and on one device. Variant games are casual (unrated).'));
   root.append(h('div', { class: 'grid-3' }, MODES.map((m) => h('div', { class: 'card mode-card' },
     mini(modeFen(m.id)), h('h3', null, `${m.icon} ${m.name}`), h('p', { class: 'muted small' }, m.blurb),
     h('ul', { class: 'small how' }, (HOW[m.id] || []).map((t) => h('li', null, t))),
-    h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, h('a', { class: 'btn small primary', href: '#/play/computer' }, 'Vs computer'), h('a', { class: 'btn small', href: online }, 'Online'), h('a', { class: 'btn small', href: '#/local' }, 'Two players'))))));
+    h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, h('a', { class: 'btn small primary', href: '#/play/computer?mode=' + m.id }, 'Vs computer'), h('a', { class: 'btn small', href: online + (online === '#/play' ? '?mode=' + m.id : '') }, 'Online'), h('a', { class: 'btn small', href: two + '?mode=' + m.id }, 'Two players'))))));
 }
