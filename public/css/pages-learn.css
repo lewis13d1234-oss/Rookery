@@ -10,3 +10,12 @@
 .book { display: flex; min-width: 0; text-align: left; } .book span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .book { max-width: 100%; } .book span { display: block; max-width: 100%; }
 @media (max-width: 560px) { .book span { white-space: normal; overflow-wrap: anywhere; } }
+
+/* ---------- game modes guide ---------- */
+.mode-card { display: flex; flex-direction: column; gap: 8px; }
+.mode-card h3 { margin: 4px 0 0; }
+.mode-card .how { margin: 0; padding-left: 18px; flex: 1; }
+.vmini { display: grid; grid-template-columns: repeat(8, 1fr); width: 160px; aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); align-self: center; }
+.vmini i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 15px; line-height: 1; }
+.vmini .lt { background: #e9d9b8; } .vmini .dk { background: #b58863; }
+.vmini b { font-weight: 400; } .vmini .pw { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; } .vmini .pb { color: #111; }
