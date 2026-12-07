@@ -90,7 +90,7 @@ export default async function game(root, ctx) {
     }
     if (m && G.status !== 'waiting') { const opp = m === 'w' ? G.black : G.white; if (opp.id) actions.append(h('button', { class: 'btn ghost small', onclick: () => reportDlg(opp.name) }, '⚠ Report')); }
     flip && null;
-    actions.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => board.flip(), title: 'Flip board' }, '⇅ Flip'));
+    actions.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => board.flip(), title: 'Flip board' }, '⇅ Flip'), (G.variant || G.c960) ? h('a', { class: 'btn ghost small', href: '#/variants', target: '_blank', rel: 'noopener', title: 'How this game mode works (opens in a new tab)' }, 'ℹ Rules') : '');
   }
   const flip = null;
   async function reportDlg(name) {
