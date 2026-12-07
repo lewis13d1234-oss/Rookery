@@ -197,6 +197,12 @@ try {
     wp.send({ t: 'move', id: gid, uci: 'P@e5' }); const mv = await bp.wait((m) => m.t === 'move' && m.id === gid && /@/.test(m.uci || ''), 3000).catch(() => null); ok(!!mv && mv.san === 'P@e5', 'zh: a pawn drop from the pocket is accepted');
     bp.send({ t: 'move', id: gid, uci: 'Q@e6' }); await sleep(400); ok(!wp.msgs.some((m) => m.t === 'move' && m.uci === 'Q@e6'), 'zh: dropping a piece you do not have is refused');
     wp.send({ t: 'resign', id: gid }); await sleep(300); }
+  { const D = A, E = C; await sleep(400); D.msgs.length = 0; E.msgs.length = 0; D.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'horde' }); E.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'horde' });
+    const gd = await D.wait((m) => m.t === 'game' && m.game?.id && m.game.variant === 'horde'); const gid = gd.game.id; ok(gd.game.variant === 'horde' && gd.game.fen.startsWith('rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/'), 'horde: quick match starts from the Horde position');
+    const wp = gd.game.white.name === 'alice' ? D : E, bp = wp === D ? E : D;
+    wp.send({ t: 'move', id: gid, uci: 'd4d5' }); const m1 = await bp.wait((m) => m.t === 'move' && m.id === gid, 3000).catch(() => null); ok(!!m1, 'horde: the horde side can move');
+    bp.send({ t: 'move', id: gid, uci: 'e7e5' }); const m2 = await wp.wait((m) => m.t === 'move' && m.id === gid && m.uci === 'e7e5', 3000).catch(() => null); ok(!!m2, 'horde: Black can reply');
+    wp.send({ t: 'resign', id: gid }); await sleep(300); }
 
   // --- owner tools: mail status, test email, per-mode switches
   { let o = await B.api('GET', '/api/owner/stats'); ok(o.status === 403, 'owner stats are closed to other users');
