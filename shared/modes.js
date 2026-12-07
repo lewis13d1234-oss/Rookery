@@ -19,6 +19,12 @@ export const RACE_FEN = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
 export const HORDE_FEN = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1';
 export const RULE_VARIANTS = new Set(['koth', '3check', 'anti', 'zh', 'race', 'horde']);
 export const ODDS = new Set(['knight', 'rook', 'queen']);
+/** A different non-standard mode each day (the same for everyone), so people discover them all. */
+export function modeOfTheDay(date = new Date()) {
+  const pool = MODES.filter((m) => m.id !== 'standard' && !ODDS.has(m.id));
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  return pool[day % pool.length];
+}
 export const modeInfo = (id) => MODES.find((m) => m.id === id) || MODES[0];
 
 // Scharnagl numbering: 0..959, with 518 the normal start.

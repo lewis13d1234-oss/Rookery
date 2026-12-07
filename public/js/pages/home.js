@@ -2,6 +2,7 @@ import { streakChip } from '../streak.js';
 import { h, avatar, fmtTc, CAT_ICON, ago } from '../util.js';
 import { Board } from '../board.js';
 import { Chess } from '/shared/chess.js';
+import { modeOfTheDay } from '/shared/modes.js';
 import { state, get, setPrefs } from '../api.js';
 
 const DEMO = 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#'.split(' ');
@@ -32,6 +33,7 @@ export default async function home(root, ctx) {
   timer = setTimeout(step, 1500);
 
   const features = [['♞', 'Play online', 'Real-time games against real people — bullet, blitz, rapid, classical or your own time control.', '/play'], ['🤖', 'Computer opponents', 'Six strength levels, hints and unlimited games. Runs in your browser.', '/play/computer'], ['🧩', 'Puzzles', 'Daily puzzle, Puzzle Rush, Survival and rated training with verified solutions.', '/puzzles'], ['📘', 'Lessons', 'Beginner to advanced courses with interactive exercises and progress tracking.', '/learn'], ['📖', 'Opening explorer', 'ECO codes, ideas, statistics and a repertoire builder with PGN import/export.', '/openings'], ['🔍', 'Game analysis', 'Import PGN, find blunders and brilliancies, see accuracy and suggested improvements.', '/analysis'], ['🏆', 'Tournaments', 'Arena, Swiss and knockout events — public, private or for your club.', '/tournaments'], ['🎨', 'Make it yours', 'Boards, pieces, sounds, themes and backgrounds. All free.', '/settings']];
+  { const md = modeOfTheDay(); root.append(h('section', { class: 'card motd' }, h('div', { class: 'motd-ico', 'aria-hidden': 'true' }, md.icon), h('div', { class: 'motd-body' }, h('div', { class: 'muted small' }, 'Game mode of the day'), h('h3', { style: { margin: '2px 0 4px' } }, md.name), h('p', { class: 'muted small', style: { margin: 0 } }, md.blurb)), h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, h('a', { class: 'btn primary', href: '#/play/computer' }, 'Try it vs computer'), h('a', { class: 'btn', href: '#/variants' }, 'How it works')))); }
   root.append(h('div', { class: 'section-title' }, h('h2', null, 'Everything you need to play and improve')), h('div', { class: 'grid-4' }, features.map(([ico, t, d, href]) => h('a', { class: 'card hover feature', href: '#' + href }, h('span', { class: 'ico' }, ico), h('h3', { style: { margin: 0 } }, t), h('span', { class: 'muted' }, d)))));
 
   const live = h('div', { class: 'grid-3' }), pz = h('div'), stats = h('div', { class: 'row' });

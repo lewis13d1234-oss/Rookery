@@ -39,6 +39,7 @@ export const BADGES = [
   { id: 'swarm', icon: '\ud83c\udf0a', name: 'Horde Hunter', tone: 'pink', desc: 'Faced down a wave of 36 pawns in Horde chess.' },
   { id: 'guide', icon: '\ud83d\udcd6', name: 'Rules Reader', tone: 'teal', desc: 'Read the game modes guide before trying something new.' },
   { id: 'allrounder', icon: '\ud83c\udf08', name: 'All-Rounder', tone: 'blue', desc: 'Played three or more different game modes.' },
+  { id: 'explorer', icon: '\ud83e\udded', name: 'Mode Explorer', tone: 'green', desc: 'Tried the game mode of the day.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));

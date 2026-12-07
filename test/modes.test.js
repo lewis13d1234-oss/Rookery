@@ -2,7 +2,7 @@ import { Chess, START_FEN } from '../shared/chess.js';
 import { antiPick } from '../shared/antiengine.js';
 import { genPick } from '../shared/genengine.js';
 import { variantPick } from '../shared/variants.js';
-import { chess960Back, chess960Fen, modeFen, MODES, HORDE_FEN } from '../shared/modes.js';
+import { chess960Back, chess960Fen, modeFen, MODES, HORDE_FEN, modeOfTheDay } from '../shared/modes.js';
 let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : (fail++, console.log('FAIL', n)); };
 ok(chess960Back(518) === 'rnbqkbnr', 'n518 is the normal start');
 const seen = new Set(); for (let n = 0; n < 960; n++) { const b = chess960Back(n); seen.add(b);
@@ -129,4 +129,6 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
     const g2 = new Chess(HORDE_FEN, 'horde'); let n = 0; while (n < 60 && !g2.status().over) { const r = genPick(g2, 2); if (!r || !g2.move(r.move)) break; n++; } ok(n >= 20, 'horde computer plays legal moves (' + n + ' plies)');
     ok(MODES.some((m) => m.id === 'horde'), 'horde is listed as a mode');
   }
+  { const seen = new Set(); for (let d = 0; d < 14; d++) { const m = modeOfTheDay(new Date(2026, 0, 1 + d)); ok(m.id !== 'standard' && !['knight', 'rook', 'queen'].includes(m.id), 'mode of the day is a variant (' + m.id + ')'); seen.add(m.id); }
+    ok(seen.size >= 6, 'mode of the day rotates through the variants'); ok(modeOfTheDay(new Date(2026, 5, 1, 3)).id === modeOfTheDay(new Date(2026, 5, 1, 22)).id, 'mode of the day is stable within a day'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);
