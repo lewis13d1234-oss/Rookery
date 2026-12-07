@@ -1,5 +1,6 @@
 import { h, clear, toast, modal, confirmBox, avatar, medal, roleBadge, communityBadges, ago, fmtDate, CAT_ICON, cap, fmtTc, svgEl } from '../util.js';
 import { state, get, post, del, sendWs, on } from '../api.js';
+import { modeInfo } from '/shared/modes.js';
 
 const CATS = ['bullet', 'blitz', 'rapid', 'classical', 'puzzle'];
 const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) : '');
@@ -43,7 +44,8 @@ export default async function profile(root, ctx) {
     const bar = h('div', { class: 'wdl', role: 'img', 'aria-label': `${n.wins} wins, ${n.draws} draws, ${n.losses} losses` }, h('i', { class: 'w', style: { flex: n.wins } }), h('i', { class: 'd', style: { flex: n.draws } }), h('i', { class: 'l', style: { flex: n.losses } }));
     insightsHost.append(h('section', { class: 'card' }, h('h2', null, 'Insights'), bar, h('div', { class: 'muted small wdl-key' }, `${n.wins} won \u00b7 ${n.draws} drawn \u00b7 ${n.losses} lost`),
       h('div', { class: 'insights' }, tile('score', n.winRate + '%', 'wins + half draws'), tile('as White', pct(n.white.wins, n.white.games), n.white.games + ' games'), tile('as Black', pct(n.black.wins, n.black.games), n.black.games + ' games'), tile('best win streak', n.bestStreak, n.currentStreak ? n.currentStreak + ' now' : ''),
-        tile('average game', n.avgMoves ? n.avgMoves + ' moves' : '-'), tile('fastest win', n.fastestWin ? n.fastestWin + ' moves' : '-'), n.firstMove ? tile('favourite first move', n.firstMove) : null, n.reply ? tile('favourite reply', n.reply) : null)));
+        tile('average game', n.avgMoves ? n.avgMoves + ' moves' : '-'), tile('fastest win', n.fastestWin ? n.fastestWin + ' moves' : '-'), n.firstMove ? tile('favourite first move', n.firstMove) : null, n.reply ? tile('favourite reply', n.reply) : null),
+      Object.keys(n.modes || {}).length ? h('div', { class: 'mode-stats' }, h('h3', { class: 'muted', style: { margin: '14px 0 8px' } }, 'By game mode'), ...Object.entries(n.modes).sort((a, b) => b[1].games - a[1].games).map(([id, m]) => { const mi = modeInfo(id === 'chess960' ? 'chess960' : id); return h('div', { class: 'row mode-stat' }, h('span', null, `${mi.icon} ${mi.name}`), h('span', { class: 'muted small' }, `${m.games} game${m.games === 1 ? '' : 's'} \u00b7 ${m.wins}W ${m.draws}D ${m.losses}L`)); })) : null));
   }).catch(() => {});
   const catTabs = h('div', { class: 'seg' }, CATS.map((c) => h('button', { class: c === cat ? 'active' : '', onclick: (e) => { cat = c; [...catTabs.children].forEach((b) => b.classList.toggle('active', b === e.currentTarget)); clear(chartBox); chartBox.append(ratingChart(d.ratingHistory, cat)); } }, cap(c))));
   chartBox.append(ratingChart(d.ratingHistory, cat));

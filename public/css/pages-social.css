@@ -45,3 +45,6 @@ tr.out td { opacity: .55; } .table tr.me td { background: color-mix(in srgb, var
 .evalbar { width: 18px; min-height: 200px; background: #222; border-radius: 4px; position: relative; overflow: hidden; flex: none; } .evalbar-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 50%; background: #f1f1f1; transition: height .3s; }
 .eval-num { font: 700 1.5rem var(--serif); } .eval-box { margin-top: 10px; min-height: 3.4em; } .resume-card { margin-bottom: var(--gap); border-color: var(--accent); }
 .lang-sel{background:var(--surface-2,transparent);color:inherit;border:1px solid var(--border,#8884);border-radius:8px;padding:4px 6px;font:inherit;max-width:120px}
+
+.mode-stat { justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.mode-stat:last-child { border-bottom: 0; }

@@ -203,6 +203,7 @@ try {
     wp.send({ t: 'move', id: gid, uci: 'd4d5' }); const m1 = await bp.wait((m) => m.t === 'move' && m.id === gid, 3000).catch(() => null); ok(!!m1, 'horde: the horde side can move');
     bp.send({ t: 'move', id: gid, uci: 'e7e5' }); const m2 = await wp.wait((m) => m.t === 'move' && m.id === gid && m.uci === 'e7e5', 3000).catch(() => null); ok(!!m2, 'horde: Black can reply');
     wp.send({ t: 'resign', id: gid }); await sleep(300); }
+  { const ins = await A.api('GET', '/api/users/alice/insights'); ok(ins.modes?.horde?.games === 1 && ins.modes?.zh?.games === 1, 'profile insights count finished games by game mode'); }
 
   // --- owner tools: mail status, test email, per-mode switches
   { let o = await B.api('GET', '/api/owner/stats'); ok(o.status === 403, 'owner stats are closed to other users');
