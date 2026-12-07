@@ -13,7 +13,7 @@ import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
 import { parsePgn, toPgn } from '/shared/pgn.js';
 import { classify } from '/shared/openings.js';
-import { analyse, cancelEngine } from '../engine-client.js';
+import { analyse, cancelEngine, genMove } from '../engine-client.js';
 import { moveList, captured } from '../game-ui.js';
 import { soundForMove } from '../sound.js';
 
@@ -55,7 +55,7 @@ export default async function analysis(root, ctx) {
     const fen = fenAt(ply); const g = new Chess(fen, G?.vr || null); const lu = ply > 0 ? G.ucis[ply - 1] : null; const lm = lu ? (lu.includes('@') ? [lu.slice(2)] : [lu.slice(0, 2), lu.slice(2, 4)]) : null;
     board.setPosition(fen, { lastMove: lm, check: g.inCheck() ? board.kingSquare(g.turnColor()) : null }); board.setInteractive(true, 'both'); board.o.freeTurn = false;
     moveList(movesEl, G.moves.map((s, i) => s + (res[i + 1]?.cls && ['blunder', 'mistake', 'inaccuracy', 'brilliant', 'missed'].includes(res[i + 1].cls) ? ' ' + CLS[res[i + 1].cls][1] : '')), ply, go, G.start.split(' ')[1], parseInt(G.start.split(' ')[5]) || 1);
-    const r = res[ply]; setEval(r ? r.white : null, r); const best = res[ply]?.best; board.setArrows(best && ply < G.moves.length ? [{ from: best.slice(0, 2), to: best.slice(2, 4), color: 'rgba(80,200,120,.85)' }] : []);
+    const r = res[ply]; setEval(r ? r.white : null, r); const best = res[ply]?.best; board.setArrows(best && !best.includes('@') && ply < G.moves.length ? [{ from: best.slice(0, 2), to: best.slice(2, 4), color: 'rgba(80,200,120,.85)' }] : []);
     if (ply > 0 && res[ply]?.cls) liveEl.firstChild || null; drawLiveHint(); drawGraph();
   }
   function setEval(cpWhite, r) {
@@ -79,14 +79,17 @@ export default async function analysis(root, ctx) {
     svg.addEventListener('click', (e) => { const r = svg.getBoundingClientRect(); go(Math.round(((e.clientX - r.left) / r.width) * (n - 1))); }); graph.append(svg);
   }
   async function run() {
-    if (G?.vr) { clear(sumEl); sumEl.append(h('div', { class: 'card muted' }, `Engine analysis is not available for ${{ zh: 'Crazyhouse', anti: 'Antichess', race: 'Racing Kings', horde: 'Horde' }[G.vr]} yet. You can still step through the game${G.vr === 'zh' ? ' (pockets are not shown here)' : ''}.`)); return; }
+    if (G?.vr === 'anti') { clear(sumEl); sumEl.append(h('div', { class: 'card muted' }, 'Engine analysis is not available for Antichess yet. You can still step through the game.')); return; }
     if (running || !G) return; running = true; const tok = ++runTok; const n = G.fens.length; clear(progress);
     const bar = h('div', { class: 'progress', style: { marginTop: '8px' } }, h('i', { style: { width: '0%' } })); const txt = h('div', { class: 'muted small' }, 'Analysing…'); progress.append(bar, txt, h('button', { class: 'btn small', onclick: () => { runTok++; cancelEngine(); running = false; txt.textContent = 'Analysis stopped.'; } }, 'Stop'));
     res = new Array(n);
     for (let i = 0; i < n; i++) {
       if (dead || tok !== runTok) return;
       const g = mk(G.fens[i]); const turnW = g.turnColor() === 'w'; let r;
-      if (g.isCheckmate()) r = { cp: -30000, mate: 0, best: null }; else if (!g.hasLegalMove() || g.isInsufficientMaterial()) r = { cp: 0, mate: null, best: null };
+      const st = G.vr ? g.status() : null;
+      if (G.vr && st.over) r = { cp: st.result === '1/2-1/2' ? 0 : (st.result === '1-0') === turnW ? 30000 : -30000, mate: null, best: null };
+      else if (G.vr) { try { const a = await genMove(G.fens[i], 5, G.vr); r = { cp: a?.score ?? 0, mate: null, best: a?.move || null }; } catch { return; } }
+      else if (g.isCheckmate()) r = { cp: -30000, mate: 0, best: null }; else if (!g.hasLegalMove() || g.isInsufficientMaterial()) r = { cp: 0, mate: null, best: null };
       else { try { const [dd, mt] = { quick: [9, 250], standard: [12, 800], deep: [16, 2500] }[depthSel?.value || 'standard']; const a = await analyse(G.fens[i], { depth: dd, movetime: mt }); r = { cp: a.score, mate: a.mate, best: a.move, pv: a.pv }; } catch { return; } }
       if (tok !== runTok) return;
       const cpW = turnW ? r.cp : -r.cp; res[i] = { cp: r.cp, white: Math.max(-3000, Math.min(3000, cpW)), mate: r.mate == null ? null : (turnW ? r.mate : -r.mate), best: r.best, pv: r.pv };
@@ -105,7 +108,8 @@ export default async function analysis(root, ctx) {
     if (loss <= 2 && wpB < 80 && isSacrifice(i)) cls = 'brilliant';
     after.cls = cls; after.acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, loss)) - 3.1669));
   }
-  function isSacrifice(i) { // moved piece lands where it can be captured by a cheaper piece, and the opponent's engine reply is that capture
+  function isSacrifice(i) {
+    if (G.vr) return false; // moved piece lands where it can be captured by a cheaper piece, and the opponent's engine reply is that capture
     const gb = mk(G.fens[i - 1]); const mv = gb.move(G.ucis[i - 1]); if (!mv || ['p', 'k'].includes(mv.piece) && !mv.captured) return false; const reply = res[i]?.best; if (!reply) return false;
     const ga = mk(G.fens[i]); const rm = ga.move(reply); if (!rm || !rm.captured) return false; const given = VAL[rm.captured]; const won = mv.captured ? VAL[mv.captured] : 0; return rm.to === mv.to && given - won >= 3;
   }

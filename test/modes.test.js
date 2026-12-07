@@ -1,6 +1,7 @@
 import { Chess, START_FEN } from '../shared/chess.js';
 import { antiPick } from '../shared/antiengine.js';
 import { genPick } from '../shared/genengine.js';
+import { parsePgnGame } from '../shared/pgn.js';
 import { variantPick } from '../shared/variants.js';
 import { chess960Back, chess960Fen, modeFen, MODES, HORDE_FEN, modeOfTheDay } from '../shared/modes.js';
 let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : (fail++, console.log('FAIL', n)); };
@@ -131,4 +132,5 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
   }
   { const seen = new Set(); for (let d = 0; d < 14; d++) { const m = modeOfTheDay(new Date(2026, 0, 1 + d)); ok(m.id !== 'standard' && !['knight', 'rook', 'queen'].includes(m.id), 'mode of the day is a variant (' + m.id + ')'); seen.add(m.id); }
     ok(seen.size >= 6, 'mode of the day rotates through the variants'); ok(modeOfTheDay(new Date(2026, 5, 1, 3)).id === modeOfTheDay(new Date(2026, 5, 1, 22)).id, 'mode of the day is stable within a day'); }
+  { const pg = '[Variant "Crazyhouse"]\n\n1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. Nf3 Nf6 5. P@e5 Ne4 *'; const r = parsePgnGame(pg); ok(r.moves.length === 10 && r.moves[8] === 'P@e5', 'PGN import understands Crazyhouse drops'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

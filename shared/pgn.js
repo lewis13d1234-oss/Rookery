@@ -42,7 +42,7 @@ export function parsePgnGame(chunk) {
   const body = stripMovetext(bodyLines.join('\n'));
   const tokens = body.replace(/\$\d+/g, ' ').split(/\s+/).filter(Boolean);
   const fen = headers.FEN && headers.SetUp !== '0' ? headers.FEN : START_FEN;
-  const g = new Chess(fen, headers.Variant === 'Horde' ? 'horde' : null);
+  const g = new Chess(fen, { Horde: 'horde', Crazyhouse: 'zh', 'Racing Kings': 'race', Antichess: 'anti', 'King of the Hill': 'koth', 'Three-check': '3check' }[headers.Variant] || null);
   let result = headers.Result || '*';
   for (let tok of tokens) {
     if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) { result = tok; continue; }
