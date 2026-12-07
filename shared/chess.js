@@ -93,14 +93,14 @@ export class Chess {
         if (t < 1 || f > 7) throw new Error('Invalid FEN: bad piece placement');
         const color = ch === lower ? 1 : 0;
         const sq = (7 - r) * 16 + f;
-        if (t === P && ((sq >> 4) === 0 || (sq >> 4) === 7)) throw new Error('Invalid FEN: pawn on back rank');
+        if (t === P && (((sq >> 4) === 0 && !(this.variant === 'horde' && color === 0)) || (sq >> 4) === 7)) throw new Error('Invalid FEN: pawn on back rank');
         if (t === K) { if (kings[color] !== -1 && this.variant !== 'anti') throw new Error('Invalid FEN: two kings'); kings[color] = sq; }
         b[sq] = t | (color << 3); counts[color]++;
         f++;
       }
       if (f !== 8) throw new Error('Invalid FEN: rank does not have 8 files');
     }
-    if ((kings[0] < 0 || kings[1] < 0) && this.variant !== 'anti') throw new Error('Invalid FEN: both kings required');
+    if ((kings[1] < 0 || (kings[0] < 0 && this.variant !== 'horde')) && this.variant !== 'anti') throw new Error('Invalid FEN: both kings required');
     if (parts[1] !== 'w' && parts[1] !== 'b') throw new Error('Invalid FEN: side to move');
     this.b = b; this.kings = kings; this.pm = pm; this.pk = pk;
     this.turn = parts[1] === 'w' ? 0 : 1;
@@ -216,6 +216,7 @@ export class Chess {
 
   // ---------- attacks ----------
   isAttacked(sq, by) {
+    if (sq < 0) return false; // Horde: White has no king
     const b = this.b, c = by << 3;
     let s;
     if (by === 0) {
@@ -258,6 +259,7 @@ export class Chess {
               out.push(mkMove(from, one, 0, 0));
               const two = one + dir;
               if (r === startR && !b[two]) out.push(mkMove(from, two, 0, F_DBL));
+              else if (r === 0 && us === 0 && this.variant === 'horde' && !b[two]) out.push(mkMove(from, two, 0, 0)); // Horde: first-rank pawns may also advance two (no en passant)
             }
           }
           for (let k = -1; k <= 1; k += 2) {
@@ -710,6 +712,9 @@ export class Chess {
       if (w && b) return { over: true, result: '1/2-1/2', reason: 'goal' };
       if (b) return { over: true, result: '0-1', reason: 'goal' };
       if (w && this.turn === 0) return { over: true, result: '1-0', reason: 'goal' };
+    } else if (this.variant === 'horde') { // Black wins by capturing every White piece
+      let any = false; for (let sq = 0; sq < 128 && !any; sq += (sq & 7) === 7 ? 9 : 1) { const p = this.b[sq]; if (p && !(p >> 3)) any = true; }
+      if (!any) return { over: true, result: '0-1', reason: 'horde' };
     } else if (this.variant === 'anti') {
       if (!this.antiMoves().length) return { over: true, result: this.turn ? '0-1' : '1-0', reason: 'antiwin' };
     } else if (this.variant === '3check') {
@@ -743,7 +748,7 @@ export class Chess {
 
   /** FEN after replaying a list of SAN moves from a start FEN; throws on illegal move */
   static replay(sans, fen = START_FEN, variant = null) {
-    const g = new Chess(fen); g.variant = variant;
+    const g = new Chess(fen, variant);
     for (const s of sans) if (!g.move(s)) throw new Error('Illegal move: ' + s);
     return g;
   }

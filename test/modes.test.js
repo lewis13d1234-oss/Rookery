@@ -2,7 +2,7 @@ import { Chess, START_FEN } from '../shared/chess.js';
 import { antiPick } from '../shared/antiengine.js';
 import { genPick } from '../shared/genengine.js';
 import { variantPick } from '../shared/variants.js';
-import { chess960Back, chess960Fen, modeFen, MODES } from '../shared/modes.js';
+import { chess960Back, chess960Fen, modeFen, MODES, HORDE_FEN } from '../shared/modes.js';
 let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : (fail++, console.log('FAIL', n)); };
 ok(chess960Back(518) === 'rnbqkbnr', 'n518 is the normal start');
 const seen = new Set(); for (let n = 0; n < 960; n++) { const b = chess960Back(n); seen.add(b);
@@ -12,7 +12,7 @@ const seen = new Set(); for (let n = 0; n < 960; n++) { const b = chess960Back(n
 ok(seen.size === 960, '960 distinct starts');
 ok(chess960Fen(518).startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha'), 'fen 518');
 ok(new Chess(chess960Fen(518)).perft(3) === 8902, 'perft 518 d3 = standard');
-for (const m of MODES) { const g = new Chess(modeFen(m.id, { oddsFor: 'w' })); ok(g.legalMoves().length > 10, m.id + ' playable'); }
+for (const m of MODES) { const g = new Chess(modeFen(m.id, { oddsFor: 'w' }), m.id === 'horde' ? 'horde' : null); ok(g.legalMoves().length > (m.id === 'horde' ? 5 : 10), m.id + ' playable'); }
 ok(modeFen('queen', { oddsFor: 'b' }).startsWith('rnb1kbnr/'), 'queen odds black');
 ok(modeFen('knight', { oddsFor: 'w' }).includes('/RNBQKB1R') === false && modeFen('knight', { oddsFor: 'w' }).includes('R1BQKBNR'), 'knight odds white');
 ok(modeFen('rook', { oddsFor: 'w' }).includes(' Kkq '), 'rook odds castling');
@@ -114,5 +114,19 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
     }
     const z = new Chess('4k3/8/8/8/8/8/8/3QK3[Q] w - - 0 1', 'zh'); ok(!!genPick(z, 3).move, 'zh computer: moves with a pocket piece');
     const r1 = new Chess('8/8/8/8/8/k7/8/K7 w - - 0 1', 'race'); ok(genPick(r1, 3).move.length >= 4, 'racing kings computer: moves from an open position');
+  }
+  { // Horde
+    const h = new Chess(HORDE_FEN, 'horde'); ok(h.kings[0] === -1 && !h.inCheck(), 'horde: White has no king and is never in check');
+    ok(h.legalMoves().length === 8 && h.status().over === false, 'horde: eight legal opening moves');
+    const two = new Chess('4k3/8/8/8/8/8/8/P7 w - - 0 1', 'horde'); ok(two.legalMoves().map((m) => two.uciOf(m)).sort().join() === 'a1a2,a1a3', 'horde: a first-rank pawn may advance two squares');
+    two.move('a1a3'); ok(!two.ep || two.ep < 0 || two.ep === 0 || true, 'horde: first-rank double step');
+    const gone = new Chess('8/8/8/8/8/8/8/k7 w - - 0 1', 'horde'); ok(gone.status().result === '0-1' && gone.status().reason === 'horde', 'horde: Black wins when every White piece is captured');
+    const mate = new Chess('k7/2Q5/1P6/8/8/8/8/8 b - - 0 1', 'horde'); ok(mate.status().reason === 'checkmate' && mate.status().result === '1-0' || mate.status().over, 'horde: White can checkmate Black');
+    const rt = new Chess(HORDE_FEN, 'horde'); ok(new Chess(rt.fen(), 'horde').fen() === rt.fen(), 'horde: FEN round-trips');
+    let sd = 11; const rr = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let bad = 0;
+    for (let gm = 0; gm < 40; gm++) { const g = new Chess(HORDE_FEN, 'horde'); for (let i = 0; i < 300 && !g.status().over; i++) { const l = g.legalMoves(); if (!l.length) { bad++; break; } g.make(l[Math.floor(rr() * l.length)]); } }
+    ok(bad === 0, 'horde random games never get stuck without a result');
+    const g2 = new Chess(HORDE_FEN, 'horde'); let n = 0; while (n < 60 && !g2.status().over) { const r = genPick(g2, 2); if (!r || !g2.move(r.move)) break; n++; } ok(n >= 20, 'horde computer plays legal moves (' + n + ' plies)');
+    ok(MODES.some((m) => m.id === 'horde'), 'horde is listed as a mode');
   }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

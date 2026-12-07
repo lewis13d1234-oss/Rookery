@@ -31,7 +31,7 @@ function patch(id, s) {
   if (id === 'js/pages/analysis.js') { const a = 'state.user && G.headers.Black === state.user.username'; if (!s.includes(a)) throw new Error('analysis patch failed'); s = s.replace(a, 'G.headers.Black === window.__rkName()'); }
   if (id === 'js/pages/computer.js') {
     const rep = (a, c) => { if (!s.includes(a)) throw new Error('computer resume patch failed: ' + a.slice(0, 40)); s = s.replace(a, c); };
-    rep('const chess = new Chess(o.startFen);', 'const chess = new Chess(o.startFen); if (o.resume) for (const m of o.resume.moves) chess.move(m);');
+    rep('const chess = new Chess(o.startFen, RULE_VARIANTS.has(o.mode) ? o.mode : null);', 'const chess = new Chess(o.startFen, RULE_VARIANTS.has(o.mode) ? o.mode : null); if (o.resume) for (const m of o.resume.moves) chess.move(m);');
     rep('clocks = [o.initial * 1000, o.initial * 1000]', 'clocks = o.resume ? o.resume.clocks : [o.initial * 1000, o.initial * 1000]');
     rep('soundForMove(mv, chess.inCheck()); hintArrow', 'soundForMove(mv, chess.inCheck()); window.__rkSaveCpu(o, chess.history(), clocks); hintArrow');
     rep("if (over) return; over = { result, reason };", "if (over) return; over = { result, reason }; window.__rkClearCpu();");

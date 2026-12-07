@@ -5,7 +5,7 @@ import { state } from '../api.js';
 import { Board } from '../board.js';
 import { makePockets } from '../pockets.js';
 import { Chess, START_FEN } from '/shared/chess.js';
-import { chess960Fen, RACE_FEN } from '/shared/modes.js';
+import { chess960Fen, RACE_FEN, HORDE_FEN } from '/shared/modes.js';
 import { toPgn } from '/shared/pgn.js';
 import { soundForMove, play } from '../sound.js';
 import { moveList, captured, resultText, clockEl, paintClock } from '../game-ui.js';
@@ -33,17 +33,17 @@ export default async function local(root, ctx) {
   const setup = h('div', { class: 'card setup' }); const tcBox = h('div', { class: 'seg' });
   const draw = () => { clear(tcBox); TCS.forEach(([t], i) => tcBox.append(h('button', { class: tcIdx === i ? 'active' : '', onclick: () => { tcIdx = i; draw(); } }, t))); };
   draw();
-  const modeSel = h('select', { 'aria-label': 'Game mode' }, [['standard', 'Standard'], ['chess960', 'Chess960 (shuffled back rank)'], ['koth', 'King of the Hill'], ['3check', 'Three-check'], ['anti', 'Antichess (captures are compulsory)'], ['zh', 'Crazyhouse (drop captured pieces)'], ['race', 'Racing Kings (no checks, race to rank 8)']].map(([v, t]) => h('option', { value: v }, t)));
+  const modeSel = h('select', { 'aria-label': 'Game mode' }, [['standard', 'Standard'], ['chess960', 'Chess960 (shuffled back rank)'], ['koth', 'King of the Hill'], ['3check', 'Three-check'], ['anti', 'Antichess (captures are compulsory)'], ['zh', 'Crazyhouse (drop captured pieces)'], ['race', 'Racing Kings (no checks, race to rank 8)'], ['horde', 'Horde (36 pawns vs a normal army)']].map(([v, t]) => h('option', { value: v }, t)));
   const fl = h('input', { type: 'checkbox', checked: flip, onchange: () => { flip = fl.checked; try { localStorage.setItem('rk_autoflip', flip ? '1' : '0'); } catch {} } });
   setup.append(h('h1', null, 'Two players, one device'), h('p', { class: 'muted' }, 'Pass the device back and forth, or sit side by side. Full rules, with an optional clock.'), h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', null, 'White'), wsel), h('label', { class: 'field' }, h('span', null, 'Black'), bsel)), h('h3', null, 'Clock'), tcBox,
     h('label', { class: 'check', style: { marginTop: '14px' } }, fl, ' Turn the board after every move'), h('label', { class: 'field', style: { marginTop: '14px' } }, h('span', null, 'Game mode'), modeSel), h('div', { style: { marginTop: '20px' } }, h('button', { class: 'btn primary large', onclick: start }, 'Start game')));
   const rc = resumeCard('local', 'Unfinished two-player game', (r) => `${r.o.white} vs ${r.o.black} \u00b7 ${Math.ceil(r.moves.length / 2)} moves`, (r) => { clear(root); cleanup = game(root, { ...r.o, resume: r, again: () => { cleanup(); clear(root); root.append(setup); } }); });
   root.append(rc, setup);
-  function start() { clear(root); const [, initial, inc] = TCS[tcIdx]; cleanup = game(root, { startFen: modeSel.value === 'chess960' ? chess960Fen() : modeSel.value === 'race' ? RACE_FEN : START_FEN, variant: ['koth', '3check', 'anti', 'zh', 'race'].includes(modeSel.value) ? modeSel.value : null, initial, inc, flip, white: wsel.value, black: bsel.value, again: () => { cleanup(); clear(root); root.append(setup); } }); }
+  function start() { clear(root); const [, initial, inc] = TCS[tcIdx]; cleanup = game(root, { startFen: modeSel.value === 'chess960' ? chess960Fen() : modeSel.value === 'race' ? RACE_FEN : modeSel.value === 'horde' ? HORDE_FEN : START_FEN, variant: ['koth', '3check', 'anti', 'zh', 'race', 'horde'].includes(modeSel.value) ? modeSel.value : null, initial, inc, flip, white: wsel.value, black: bsel.value, again: () => { cleanup(); clear(root); root.append(setup); } }); }
   return () => cleanup();
 }
 function game(root, o) {
-  const chess = new Chess(o.startFen || START_FEN); chess.variant = o.variant || null; if (o.resume) for (const m of o.resume.moves) chess.move(m); let over = null, viewPly = null, clocks = o.resume ? o.resume.clocks : [o.initial * 1000, o.initial * 1000], last = Date.now(), timer, board;
+  const chess = new Chess(o.startFen || START_FEN, o.variant || null); if (o.resume) for (const m of o.resume.moves) chess.move(m); let over = null, viewPly = null, clocks = o.resume ? o.resume.clocks : [o.initial * 1000, o.initial * 1000], last = Date.now(), timer, board;
   const topClock = clockEl(), botClock = clockEl(), host = h('div'), movesEl = h('div', { class: 'moves' }), banner = h('div'), actions = h('div', { class: 'controls' }), turnEl = h('strong');
   const nm = (c) => (c === 'w' ? 'White' : 'Black');
   const strip = (c, clk) => h('div', { class: 'pstrip row', style: { justifyContent: 'space-between', padding: '6px 0' } }, h('strong', null, c === 'w' ? '\u2654 ' + o.white : '\u265a ' + o.black), clk);

@@ -10,12 +10,14 @@ export const MODES = [
   { id: 'anti', icon: '☠', name: 'Antichess', blurb: 'Losing chess: captures are compulsory and you win by losing all your pieces or by having no legal move. The king is an ordinary piece and there is no check.' },
   { id: 'zh', icon: '♞', name: 'Crazyhouse', blurb: 'Pieces you capture join your pocket, and on your turn you can drop one onto any empty square instead of moving. Attack never stops. Two players only for now.' },
   { id: 'race', icon: '🏁', name: 'Racing Kings', blurb: 'Nobody may give check. Race your king to the eighth rank first; if White gets there first, Black gets one move to catch up. Two players only for now.' },
+  { id: 'horde', icon: '🌊', name: 'Horde', blurb: 'White has no king, just 36 pawns. Black has a normal army and must capture every pawn; White wins by checkmating Black. Pawns on the first rank may move two squares.' },
   { id: 'knight', icon: '🐴', name: 'Knight odds', blurb: 'One side starts without a knight. A friendly handicap for uneven games.' },
   { id: 'rook', icon: '🏰', name: 'Rook odds', blurb: 'One side starts without the a-rook (and loses that castling right).' },
   { id: 'queen', icon: '👑', name: 'Queen odds', blurb: 'One side starts without the queen. A big handicap: great practice for the stronger player.' },
 ];
 export const RACE_FEN = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
-export const RULE_VARIANTS = new Set(['koth', '3check', 'anti', 'zh', 'race']);
+export const HORDE_FEN = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1';
+export const RULE_VARIANTS = new Set(['koth', '3check', 'anti', 'zh', 'race', 'horde']);
 export const ODDS = new Set(['knight', 'rook', 'queen']);
 export const modeInfo = (id) => MODES.find((m) => m.id === id) || MODES[0];
 
@@ -43,6 +45,7 @@ export function chess960Fen(n = Math.floor(Math.random() * 960)) {
 export function modeFen(mode, { oddsFor = 'b', n } = {}) {
   if (mode === 'chess960') return chess960Fen(n);
   if (mode === 'race') return RACE_FEN;
+  if (mode === 'horde') return HORDE_FEN;
   if (!ODDS.has(mode)) return START_FEN;
   const idx = { knight: 1, rook: 0, queen: 3 }[mode];
   const rowFor = (c) => 'rnbqkbnr'.split('').map((ch, i) => (c === oddsFor && i === idx ? '1' : ch)).join('');

@@ -3,7 +3,7 @@ import { state, post } from '../api.js';
 import { Board } from '../board.js';
 import { Chess, START_FEN } from '/shared/chess.js';
 import { MODES, ODDS, RULE_VARIANTS, modeInfo, modeFen } from '/shared/modes.js';
-const GEN = new Set(['zh', 'race']);
+const GEN = new Set(['zh', 'race', 'horde']);
 import { variantPick } from '/shared/variants.js';
 import { toPgn } from '/shared/pgn.js';
 import { soundForMove, play } from '../sound.js';
@@ -47,7 +47,7 @@ export default async function computer(root, ctx) {
 }
 
 function playGame(root, ctx, o) {
-  const lvl = LEVELS.find((l) => l.id === o.level); const chess = new Chess(o.startFen); chess.variant = RULE_VARIANTS.has(o.mode) ? o.mode : null; const cpuColor = o.human === 'w' ? 'b' : 'w';
+  const lvl = LEVELS.find((l) => l.id === o.level); const chess = new Chess(o.startFen, RULE_VARIANTS.has(o.mode) ? o.mode : null); const cpuColor = o.human === 'w' ? 'b' : 'w';
   let coach = null, over = null, thinking = false, viewPly = null, board, clocks = [o.initial * 1000, o.initial * 1000], last = Date.now(), timer = null, token = 0, hintArrow = false, dead = false, saved = false;
   const topClock = clockEl(), botClock = clockEl(), boardHost = h('div'), movesEl = h('div', { class: 'moves' }), banner = h('div'), status = h('div', { class: 'muted small' }), actions = h('div', { class: 'controls' });
   const cpuStrip = playerStrip(h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' } }, persona(o.level).icon), h('strong', null, `${persona(o.level).name} (${lvl.name})`), `≈${lvl.approxElo}`, o.human === 'w' ? topClock : botClock);
@@ -58,12 +58,12 @@ function playGame(root, ctx, o) {
   board = new Board(boardHost, { orientation: o.human, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: true, movableColor: o.human, legalTargets: (sq) => chess.targets(sq), onMove: onUser });
   coach = RULE_VARIANTS.has(o.mode) ? null : makeCoach({ openings: o.mode === 'standard', showMove: (uci) => { board.setArrows([{ from: uci.slice(0, 2), to: uci.slice(2, 4), color: 'rgba(80,200,120,.9)' }]); board.o.keepArrows = true; hintArrow = true; }, hintSquare: (uci) => { board.setHints([uci.slice(0, 2)]); hintArrow = true; }, clearHints: () => { if (hintArrow) { board.setArrows([]); board.setHints([]); hintArrow = false; } }, goto: (ply) => goto(ply), takeback: () => { takeback(); coach?.forget(chess.ply); }, canTakeback: () => { if (thinking) { toast('Wait for the computer to move first.', 'info'); return false; } return true; }, decorate: () => coach?.decorate(movesEl) });
   if (coach) coachHost.append(coach.el);
-  const fenAt = (n) => { const g = new Chess(o.startFen); chess.history().slice(0, n).forEach((s) => g.move(s)); return g.fen(); };
+  const fenAt = (n) => { const g = new Chess(o.startFen, chess.variant); chess.history().slice(0, n).forEach((s) => g.move(s)); return g.fen(); };
   function goto(n) { viewPly = n == null || n >= chess.ply ? null : Math.max(0, n); refresh(false); }
   function refresh(animate = true) {
     if (!over && viewPly == null && chess.turnColor() === o.human) coach?.prepare(chess.fen(), chess.history());
     const fen = viewPly == null ? chess.fen() : fenAt(viewPly); const hist = chess.history(); const uci = chess.historyUci(); const li = (viewPly ?? hist.length) - 1;
-    const g = new Chess(fen); board.setPosition(fen, { lastMove: li >= 0 ? [uci[li].slice(0, 2), uci[li].slice(2, 4)] : null, check: g.inCheck() ? board.kingSquare(g.turnColor()) : null, animate });
+    const g = new Chess(fen, chess.variant); board.setPosition(fen, { lastMove: li >= 0 ? [uci[li].slice(0, 2), uci[li].slice(2, 4)] : null, check: g.inCheck() ? board.kingSquare(g.turnColor()) : null, animate });
     board.setInteractive(!over && !thinking && viewPly == null && chess.turnColor() === o.human, o.human);
     board.o.canPremove = !over && viewPly == null && chess.turnColor() !== o.human && state.prefs.premove !== false; if (!board.o.canPremove && chess.turnColor() !== o.human) board.clearPremove();
     moveList(movesEl, hist, viewPly ?? hist.length, goto); coach?.decorate(movesEl);

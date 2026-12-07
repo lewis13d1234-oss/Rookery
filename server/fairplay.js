@@ -26,7 +26,7 @@ export async function analyseForFairPlay(g) {
   }
   // engine agreement
   const ucis = g.chess.historyUci();
-  const pos = new Chess(g.startFen);
+  const pos = new Chess(g.startFen, g.variant || null);
   const stats = [{ n: 0, hit: 0 }, { n: 0, hit: 0 }];
   for (let i = 0; i < ucis.length && i < 120; i++) {
     const c = i % 2;

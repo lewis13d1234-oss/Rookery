@@ -4,7 +4,7 @@ const file = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); const errs = []; watchErrors(p, errs, 'v');
   await p.goto('file://' + file + '#/local'); await p.waitForSelector('select[aria-label="Game mode"]');
-  ok(await p.locator('select[aria-label="Game mode"] option').count() === 7, 'two-player page offers seven modes');
+  ok(await p.locator('select[aria-label="Game mode"] option').count() === 8, 'two-player page offers eight modes');
   await p.selectOption('select[aria-label="Game mode"]', 'koth'); await p.click('button:has-text("Start")'); await p.waitForSelector('.board .piece');
   for (const [a, c] of [['e2', 'e3'], ['e7', 'e6'], ['e1', 'e2'], ['e8', 'e7'], ['e2', 'd3'], ['e7', 'd6'], ['d3', 'd4']]) await clickMove(p, a, c);
   await p.waitForTimeout(400); const t = await p.innerText('body'); ok(/White wins|by reaching the centre/.test(t), 'King of the Hill: king on d4 wins the game');

@@ -9,6 +9,7 @@ function evaluate(pos) {
     const p = b[sq]; if (!p) continue; const t = p & 7, c = (p >> 3) & 1, rank = sq >> 4;
     let v = VAL[t];
     if (pos.variant === 'zh') { if (t === 1) v += (c ? 6 - rank : rank - 1) * 6; if (t === 2 || t === 3) v += 12 - Math.abs(3.5 - (sq & 7)) * 3 - Math.abs(3.5 - rank) * 3; }
+    else if (pos.variant === 'horde') { if (t === 1) v += (c ? 6 - rank : rank) * 8; }
     else if (pos.variant === 'race') { if (t === 6) v += (c ? 7 - rank : rank) * 160; else v += (t === 5 ? 20 : 0); }
     s += c === us ? v : -v;
   }
@@ -47,7 +48,7 @@ export function genSearch(pos, depth, nodeLimit = 120000) {
 export function genPick(pos, level = 3, rnd = Math.random) {
   const moves = pos.legalMoves(); if (!moves.length) return null;
   if (moves.length === 1) return { move: pos.uciOf(moves[0]) };
-  const i = Math.max(0, Math.min(5, level - 1)), depth = [1, 2, 2, 3, 3, 4][i] + (pos.variant === 'race' && i >= 2 ? 1 : 0), slack = [250, 120, 50, 20, 6, 0][i];
+  const i = Math.max(0, Math.min(5, level - 1)), depth = [1, 2, 2, 3, 3, 4][i] + (pos.variant === 'race' && i >= 2 ? 1 : 0) + (pos.variant === 'horde' ? 1 : 0), slack = [250, 120, 50, 20, 6, 0][i];
   let scored = null;
   for (let d = 1; d <= depth; d++) { const r = genSearch(pos, d, d >= 4 ? 220000 : 120000); if (!r) break; scored = r; if (r[0].s >= WIN - 50) break; }
   if (!scored) return { move: pos.uciOf(moves[Math.floor(rnd() * moves.length)]) };

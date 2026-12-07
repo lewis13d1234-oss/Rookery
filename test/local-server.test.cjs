@@ -5,7 +5,7 @@ const base = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); const errs = []; watchErrors(p, errs, 'l');
   await p.goto(base + '#/play'); await p.waitForSelector('a[href="#/play/local"]'); ok(true, 'Play page links to two-player mode');
   await p.click('a[href="#/play/local"]'); await p.waitForSelector('select[aria-label="Game mode"]');
-  ok(await p.locator('select[aria-label="Game mode"] option').count() === 7, 'seven game modes offered');
+  ok(await p.locator('select[aria-label="Game mode"] option').count() === 8, 'eight game modes offered');
   await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
   await clickMove(p, 'e2', 'e4'); await clickMove(p, 'e7', 'e5', 'w'); await p.waitForTimeout(300);
   ok(/e4/.test(await p.innerText('.moves')) && /e5/.test(await p.innerText('.moves')), 'both sides can move on one device');
