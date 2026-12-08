@@ -429,3 +429,8 @@ h1, h2, h3, .hero .lead, .lead { hyphens: manual; -webkit-hyphens: manual; text-
 .page h1 { letter-spacing: -.01em; }
 .tabs, .tab-bar { gap: 4px; }
 .line-moves { font-family: inherit; font-size: .98rem; line-height: 1.5; }
+/* design pass 5: align headings with centred game layouts */
+.page > h1 + .game-layout, .page > h1 + .analysis-layout { margin-top: 8px; }
+.page > h1:has(+ .game-layout) { max-width: 1180px; margin-left: auto; margin-right: auto; }
+.lesson-body { max-width: 62ch; }
+.lesson-panel h2 { font-family: var(--serif); letter-spacing: -.005em; }
