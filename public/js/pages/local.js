@@ -40,7 +40,7 @@ export default async function local(root, ctx) {
     h('label', { class: 'check', style: { marginTop: '14px' } }, fl, ' Turn the board after every move'), h('label', { class: 'field', style: { marginTop: '14px' } }, h('span', null, 'Game mode'), modeSel), h('div', { style: { marginTop: '20px' } }, h('button', { class: 'btn primary large', onclick: start }, 'Start game')));
   const rc = resumeCard('local', 'Unfinished two-player game', (r) => `${r.o.white} vs ${r.o.black} \u00b7 ${Math.ceil(r.moves.length / 2)} moves`, (r) => { clear(root); cleanup = game(root, { ...r.o, resume: r, again: () => { cleanup(); clear(root); root.append(setup); } }); });
   root.append(rc, setup);
-  function start() { clear(root); const [, initial, inc] = TCS[tcIdx]; cleanup = game(root, { startFen: modeSel.value === 'chess960' ? chess960Fen() : modeSel.value === 'race' ? RACE_FEN : modeSel.value === 'horde' ? HORDE_FEN : START_FEN, variant: ['koth', '3check', 'anti', 'zh', 'race', 'horde'].includes(modeSel.value) ? modeSel.value : null, initial, inc, flip, white: wsel.value, black: bsel.value, again: () => { cleanup(); clear(root); root.append(setup); } }); }
+  function start() { clear(root); window.scrollTo(0, 0); const [, initial, inc] = TCS[tcIdx]; cleanup = game(root, { startFen: modeSel.value === 'chess960' ? chess960Fen() : modeSel.value === 'race' ? RACE_FEN : modeSel.value === 'horde' ? HORDE_FEN : START_FEN, variant: ['koth', '3check', 'anti', 'zh', 'race', 'horde'].includes(modeSel.value) ? modeSel.value : null, initial, inc, flip, white: wsel.value, black: bsel.value, again: () => { cleanup(); clear(root); root.append(setup); } }); }
   return () => cleanup();
 }
 function game(root, o) {

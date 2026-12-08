@@ -43,6 +43,7 @@ export const BADGES = [
   { id: 'trailblazer', icon: '\ud83d\udd25', name: 'Trailblazer', tone: 'orange', desc: 'Jumped straight into a new game mode from the guide.' },
   { id: 'variantnerd', icon: '\ud83d\udd2c', name: 'Variant Analyst', tone: 'purple', desc: 'Reviewed a Crazyhouse, Racing Kings or Horde game with the engine.' },
   { id: 'eagleeye', icon: '\ud83e\udd85', name: 'Eagle Eye', tone: 'gold', desc: 'Spotted a design problem and helped get it fixed.' },
+  { id: 'tastemaker', icon: '\ud83d\udc8e', name: 'Tastemaker', tone: 'purple', desc: 'Shared design ideas that shaped how Rookery looks.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));

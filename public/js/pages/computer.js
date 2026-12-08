@@ -39,7 +39,7 @@ export default async function computer(root, ctx) {
   root.append(setup);
   let cleanup = () => {};
   function start() {
-    clear(root); const c = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color; const [, tcI, tcInc] = TCS[tcIdx];
+    clear(root); window.scrollTo(0, 0); const c = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color; const [, tcI, tcInc] = TCS[tcIdx];
     const odds = ODDS.has(mode) ? (oddsCpu ? (c === 'w' ? 'b' : 'w') : c) : 'b';
     cleanup = playGame(root, ctx, { mode, startFen: modeFen(mode, { oddsFor: odds, n: n960 }), level, human: c, initial: tcI, inc: tcInc, again: () => { cleanup(); clear(root); root.append(setup); } });
   }
