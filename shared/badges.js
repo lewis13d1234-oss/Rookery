@@ -45,6 +45,7 @@ export const BADGES = [
   { id: 'eagleeye', icon: '\ud83e\udd85', name: 'Eagle Eye', tone: 'gold', desc: 'Spotted a design problem and helped get it fixed.' },
   { id: 'tastemaker', icon: '\ud83d\udc8e', name: 'Tastemaker', tone: 'purple', desc: 'Shared design ideas that shaped how Rookery looks.' },
   { id: 'brandeye', icon: '\ud83d\udd8c', name: 'Brand Eye', tone: 'orange', desc: 'Noticed the new Rookery logo and gave design feedback.' },
+  { id: 'tidy', icon: '\ud83e\uddf9', name: 'Tidy Eyes', tone: 'teal', desc: 'Helped smooth out the small details in Rookery\'s layout.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));

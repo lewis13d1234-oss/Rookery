@@ -17,7 +17,7 @@ export default async function tournaments(root, ctx) {
         h('p', { class: 'muted small' }, `${KIND[t.kind]?.[0] || t.kind} · ${CAT_ICON[t.cat] || ''} ${tcText(t.tc)} · ${t.rated ? 'rated' : 'casual'}`), h('p', { class: 'small' }, t.status === 'scheduled' ? 'Starts ' + fmtDate(t.start_ts) : t.status === 'running' ? 'In progress' : 'Ended ' + fmtDate(t.end_ts || t.start_ts)),
         h('div', { class: 'row' }, h('span', { class: 'pill' }, '👥 ' + t.players), t.joined ? h('span', { class: 'pill' }, '✓ Joined') : null));
       body.append(group('Live now', ts.filter((t) => t.status === 'running')), group('Upcoming', ts.filter((t) => t.status === 'scheduled')), group('Recently finished', ts.filter((t) => ['finished', 'cancelled'].includes(t.status))));
-      if (!ts.length) body.append(h('div', { class: 'card center muted' }, 'No tournaments yet — create the first one.'));
+      if (!ts.length) body.append(h('div', { class: 'empty' }, h('strong', null, 'No tournaments yet'), h('span', null, 'Create one and invite friends — free, no limits.')));
     } catch (e) { clear(body); body.append(errorBox(e.message)); }
   }
   ctx.onCleanup(on('ws:tournament_start', load)); load();
