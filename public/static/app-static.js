@@ -26,7 +26,7 @@ async function route() {
   const root = h('div', { class: 'page' });
   const ctx = { navigate, params, query, path, user: null, onCleanup: (fn) => cleanups.push(fn), setTitle: (t) => { document.title = t + ' · Rookery'; }, root, wide: (v = true) => root.classList.toggle('wide', v), requireLogin: () => true };
   try {
-    if (!match) root.append(h('div', { class: 'card center' }, h('h1', null, 'Page not found'), h('a', { class: 'btn primary', href: '#/' }, 'Go home')));
+    if (!match) root.append(h('div', { class: 'card center notfound' }, h('div', { class: 'nf-piece', 'aria-hidden': 'true' }, '\u265e'), h('h1', null, 'This square is empty'), h('p', { class: 'muted' }, 'We could not find that page. It may have moved, or the link is mistyped.'), h('div', { class: 'row', style: { justifyContent: 'center', gap: '10px' } }, h('a', { class: 'btn primary', href: '#/' }, 'Go home'), h('a', { class: 'btn', href: '#/play' }, 'Play a game'))));
     else { const mod = await window.__rk_import(MODULES[match.mod]); if (token !== navToken) return; const out = await (mod[match.fn || 'default'] || mod.default)(root, ctx); if (typeof out === 'function') cleanups.push(out); }
   } catch (e) { console.error(e); clear(root); root.append(errorBox(e.message || String(e))); }
   if (token !== navToken) { cleanups.forEach((f) => { try { f(); } catch {} }); return; }

@@ -37,7 +37,7 @@ async function route() {
   const ctx = { ...ctxBase, params, query, path, onCleanup: (fn) => cleanups.push(fn), setTitle: (t) => { document.title = t + ' · Rookery'; }, root, wide: (v = true) => root.classList.toggle('wide', v), requireLogin: () => { if (state.user) return true; navigate('/login?next=' + encodeURIComponent(path)); return false; } };
   Object.defineProperty(ctx, 'user', { get: () => state.user });
   try {
-    if (!match) { root.append(h('div', { class: 'card center' }, h('h1', null, 'Page not found'), h('p', null, 'That page does not exist.'), h('a', { class: 'btn primary', href: '#/' }, 'Go home'))); }
+    if (!match) { root.append(h('div', { class: 'card center notfound' }, h('div', { class: 'nf-piece', 'aria-hidden': 'true' }, '\u265e'), h('h1', null, 'This square is empty'), h('p', { class: 'muted' }, 'We could not find that page. It may have moved, or the link is mistyped.'), h('div', { class: 'row', style: { justifyContent: 'center', gap: '10px' } }, h('a', { class: 'btn primary', href: '#/' }, 'Go home'), h('a', { class: 'btn', href: '#/play' }, 'Play a game')))); }
     else {
       const mod = await import(`/js/pages/${match.mod}.js`);
       if (token !== navToken) return;

@@ -45,7 +45,7 @@ export default async function play(root, ctx) {
   // resume
   const resume = h('div');
   if (state.user) get('/api/games/mine/active').then(({ games }) => { for (const g of games) resume.append(h('a', { class: 'card hover resume', href: '#/game/' + g.id }, h('strong', null, '▶ Resume your game'), ` ${g.white} vs ${g.black}`)); }).catch(() => {});
-  root.append(h('h1', null, 'Play'), resume, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('p', { class: 'muted', style: { margin: 0 } }, 'Real-time games against real people. Free, always.'), h('div', null, modeBox, ratedBox)), modeNote, status, grid,
+  root.append(h('h1', null, 'Play'), resume, h('p', { class: 'muted', style: { margin: '0 0 14px' } }, 'Real-time games against real people. Free, always.'), h('div', { class: 'play-opts' }, modeBox, ratedBox), modeNote, status, grid,
     h('div', { class: 'grid-2', style: { marginTop: '16px' } }, custom, challenge),
     h('div', { class: 'grid-2', style: { marginTop: '16px' } },
       h('div', { class: 'card' }, h('h3', null, '🤖 Play the computer'), h('p', { class: 'muted' }, 'Six strength levels, hints, takebacks and unlimited games — no account needed.'), h('a', { class: 'btn primary', href: '#/play/computer' }, 'Play vs computer')),

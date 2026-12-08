@@ -9,7 +9,7 @@ export default async function clubs(root, ctx) {
     clear(list); list.append(spinner());
     try {
       const r = await get('/api/clubs?q=' + encodeURIComponent(search.value.trim())); clear(list);
-      if (!r.clubs.length) list.append(h('p', { class: 'muted' }, 'No clubs found. Why not start one?'));
+      if (!r.clubs.length) list.append(h('div', { class: 'empty' }, h('strong', null, 'No clubs found'), h('div', null, 'Start one and invite your friends.')));
       for (const c of r.clubs) list.append(h('a', { class: 'card hover club-card', href: '#/clubs/' + c.id }, h('h3', null, c.name, c.private ? ' 🔒' : ''), h('p', { class: 'muted' }, c.description || 'No description.'), h('div', { class: 'row' }, h('span', { class: 'pill' }, '👥 ' + c.members), r.mine.includes(c.id) ? h('span', { class: 'pill' }, '✓ Member') : null)));
     } catch (e) { clear(list); list.append(errorBox(e.message)); }
   }
