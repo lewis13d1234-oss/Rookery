@@ -1,6 +1,8 @@
 import { h, clear, toast, confirmBox, avatar, fmtClock, drawToggle } from '../util.js';
 import { state, post } from '../api.js';
 import { Board } from '../board.js';
+import { celebrate } from '../confetti.js';
+import { downloadBoardImage } from '../board-image.js';
 import { Chess, START_FEN } from '/shared/chess.js';
 import { MODES, ODDS, RULE_VARIANTS, modeInfo, modeFen } from '/shared/modes.js';
 const GEN = new Set(['zh', 'race', 'horde']);
@@ -83,7 +85,7 @@ function playGame(root, ctx, o) {
       actions.append(h('button', { class: 'btn', onclick: hint, disabled: thinking || chess.turnColor() !== o.human }, '💡 Hint'), h('button', { class: 'btn', onclick: takeback, disabled: chess.ply < (o.human === 'w' ? 2 : 3) || thinking }, '↶ Takeback'), h('button', { class: 'btn', onclick: offerDraw }, '½ Offer draw'));
       const cl = chess.claimableDraw(); if (cl) actions.append(h('button', { class: 'btn', onclick: () => endGame('1/2-1/2', cl === 'threefold' ? 'threefold' : 'fifty') }, 'Claim draw'));
       actions.append(h('button', { class: 'btn danger', onclick: async () => { if (!state.prefs.confirmResign || await confirmBox('Resign?', 'The computer wins this game.', 'Resign')) endGame(o.human === 'w' ? '0-1' : '1-0', 'resignation'); } }, '⚑ Resign'));
-    } else actions.append(h('button', { class: 'btn primary', onclick: o.again }, '↻ New game'), h('button', { class: 'btn', onclick: analyseGame }, '🔍 Analyse game'), h('button', { class: 'btn', onclick: () => { const t = toPgn({ headers: { White: o.human === 'w' ? (state.user?.username || 'Human') : `Computer (${lvl.name})`, Black: o.human === 'b' ? (state.user?.username || 'Human') : `Computer (${lvl.name})` }, moves: chess.history(), result: over.result }); navigator.clipboard?.writeText(t); toast('PGN copied to clipboard', 'success'); } }, '📋 Copy PGN'));
+    } else actions.append(h('button', { class: 'btn primary', onclick: o.again }, '↻ New game'), h('button', { class: 'btn', onclick: analyseGame }, '🔍 Analyse game'), h('button', { class: 'btn', onclick: async () => { const ok = await downloadBoardImage(chess.fen(), { orientation: o.human, set: state.prefs.pieces, caption: 'Rookery · ' + (chess.status().result || '') }, 'rookery-game.png'); toast(ok ? 'Board image saved' : 'Could not save the image'); } }, '🖼 Save image'), h('button', { class: 'btn', onclick: () => { const t = toPgn({ headers: { White: o.human === 'w' ? (state.user?.username || 'Human') : `Computer (${lvl.name})`, Black: o.human === 'b' ? (state.user?.username || 'Human') : `Computer (${lvl.name})` }, moves: chess.history(), result: over.result }); navigator.clipboard?.writeText(t); toast('PGN copied to clipboard', 'success'); } }, '📋 Copy PGN'));
     actions.append(drawToggle(() => board), h('button', { class: 'btn ghost small', onclick: () => board.flip() }, '⇅ Flip'));
   }
   function analyseGame() { try { sessionStorage.setItem('rk_analyse_pgn', toPgn({ headers: { White: o.human === 'w' ? (state.user?.username || 'You') : `Computer (${lvl.name})`, Black: o.human === 'b' ? (state.user?.username || 'You') : `Computer (${lvl.name})`, ...(o.mode === 'standard' ? {} : { Variant: o.mode === 'chess960' ? 'Chess960' : modeInfo(o.mode).name }) }, moves: chess.history(), result: over?.result || '*', fen: o.startFen })); } catch {} ctx.navigate('/analysis'); }
@@ -121,7 +123,7 @@ function playGame(root, ctx, o) {
   }
   function endGame(result, reason) {
     if (over) return; over = { result, reason }; coach?.end(result === '1/2-1/2' ? 'draw' : result === (o.human === 'w' ? '1-0' : '0-1') ? 'win' : 'lose'); token++; cancelEngine(); thinking = false; clearInterval(timer); status.textContent = '';
-    const r = resultText(result, reason, o.human); banner.append(h('div', { class: 'result-banner' }, h('h3', null, r.title), h('div', { class: 'muted' }, `${result} · ${r.sub}`), h('div', { class: 'quip' }, saying(o.level, result === '1/2-1/2' ? 'draw' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'lose' : 'win'))))); play(result === '1/2-1/2' ? 'end' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'win' : 'end'));
+    const r = resultText(result, reason, o.human); banner.append(h('div', { class: 'result-banner' }, h('h3', null, r.title), h('div', { class: 'muted' }, `${result} · ${r.sub}`), h('div', { class: 'quip' }, saying(o.level, result === '1/2-1/2' ? 'draw' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'lose' : 'win'))))); play(result === '1/2-1/2' ? 'end' : (result === (o.human === 'w' ? '1-0' : '0-1') ? 'win' : 'end')); if (result === (o.human === 'w' ? '1-0' : '0-1')) celebrate();
     refresh(false);
     if (state.user && chess.ply > 0 && !saved) { saved = true; post('/api/games/computer', { fen: o.startFen, variant: chess.variant || undefined, moves: chess.history(), level: o.level, color: o.human, result, reason, initial: o.initial, inc: o.inc }).then(() => status.textContent = 'Game saved to your profile.').catch(() => {}); }
   }

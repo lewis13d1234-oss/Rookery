@@ -4,6 +4,7 @@ import { Board } from '../board.js';
 import { makePockets } from '../pockets.js';
 import { Chess } from '/shared/chess.js';
 import { soundForMove, play } from '../sound.js';
+import { celebrate } from '../confetti.js';
 import { yourMove, clearMoveAlert } from '../move-alert.js';
 import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from '../game-ui.js';
 
@@ -129,7 +130,7 @@ export default async function game(root, ctx) {
     if (theirs && !spectating && G.status === 'active' && turn === mine()) { const pm = board.takePremove(); if (pm) setTimeout(() => { if (G && G.status === 'active' && canMove()) Promise.resolve(onUserMove(pm.from, pm.to, pm.promo)).then((ok) => { if (!ok) toast('Premove not possible', 'info'); }); }, 40); }
     if (!spectating && G.status === 'active' && turn === mine()) yourMove(mine() === 'w' ? G.black.name : G.white.name);
   }));
-  unsubs.push(on('ws:end', (m) => { if (!mine_(m) || !G) return; G.status = m.status; G.result = m.result; G.reason = m.reason; G.ratingChange = m.ratingChange; clocks = m.clocks || clocks; running = false; ended = true; board.clearPremove(); play(m.reason === 'checkmate' || m.reason === 'resignation' ? 'end' : 'end'); showEnd(); refresh(false); status.textContent = ''; }));
+  unsubs.push(on('ws:end', (m) => { if (!mine_(m) || !G) return; G.status = m.status; G.result = m.result; G.reason = m.reason; G.ratingChange = m.ratingChange; clocks = m.clocks || clocks; running = false; ended = true; board.clearPremove(); play('end'); if (m.result && m.result !== '1/2-1/2' && m.result === (mine() === 'w' ? '1-0' : '0-1')) celebrate(); showEnd(); refresh(false); status.textContent = ''; }));
   unsubs.push(on('ws:draw_offer', (m) => { if (!mine_(m) || !G) return; G.drawOffer = m.by; drawActions(); if (m.by !== mine()) toast('Your opponent offers a draw', 'info'); }));
   unsubs.push(on('ws:draw_declined', (m) => { if (!mine_(m) || !G) return; G.drawOffer = null; drawActions(); toast('Draw declined'); }));
   unsubs.push(on('ws:rematch', (m) => { if (!mine_(m) || !G) return; G.rematch = m.rematch; drawActions(); if (m.declined) toast('Rematch declined'); }));

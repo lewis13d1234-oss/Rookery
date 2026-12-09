@@ -49,6 +49,10 @@ export const BADGES = [
   { id: 'endgamer', icon: '\u265f', name: 'Endgame Grinder', tone: 'green', desc: 'Practises technique in the endgame gym.' },
   { id: 'catperson', icon: '\ud83d\udc31', name: 'Cat Person', tone: 'orange', desc: 'Plays with the cat pieces and listens to every meow.' },
   { id: 'blindfolder', icon: '\ud83d\udd76', name: 'Blindfold Boss', tone: 'purple', desc: 'Trains visualisation with blindfold mode.' },
+  { id: 'confettikid', icon: '\ud83c\udf89', name: 'Confetti Kid', tone: 'orange', desc: 'Celebrates every win with a shower of confetti.' },
+  { id: 'snapshot', icon: '\ud83d\udcf8', name: 'Snapshot Artist', tone: 'teal', desc: 'Saves boards as images to share with friends.' },
+  { id: 'nightowl', icon: '\ud83e\udd89', name: 'Night Owl', tone: 'purple', desc: 'Plays their best chess after dark.' },
+  { id: 'cornerking', icon: '\ud83d\udc51', name: 'Corner Crusher', tone: 'green', desc: 'Knows how to trap a king in the corner.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));
