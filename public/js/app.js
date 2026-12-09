@@ -8,7 +8,7 @@ for (const m of ['append', 'prepend']) { const orig = Element.prototype[m]; Elem
 
 const ROUTES = [
   ['/', 'home'], ['/play', 'play'], ['/watch', 'play', 'watch'], ['/play/computer', 'computer'], ['/play/local', 'local'], ['/team', 'team'], ['/team/:id', 'team'], ['/game/:id', 'game'], ['/join/:code', 'game', 'join'],
-  ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/variants', 'variants'], ['/endgames', 'endgames'], ['/endgames/:id', 'endgames', 'drill'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
+  ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/variants', 'variants'], ['/endgames', 'endgames'], ['/train', 'train'], ['/train/:eco', 'train', 'line'], ['/endgames/:id', 'endgames', 'drill'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
   ['/analysis', 'analysis'], ['/editor', 'editor'], ['/support', 'support'], ['/about', 'about'], ['/botmatch', 'botmatch'], ['/analysis/:id', 'analysis'], ['/u/:name', 'profile'], ['/leaderboard', 'leaderboard'],
   ['/friends', 'social', 'friends'], ['/messages', 'social', 'messages'], ['/messages/:name', 'social', 'messages'],
   ['/clubs', 'clubs'], ['/clubs/:id', 'clubs', 'club'], ['/tournaments', 'tournaments'], ['/tournaments/new', 'tournaments', 'create'], ['/tournaments/:id', 'tournaments', 'detail'],
