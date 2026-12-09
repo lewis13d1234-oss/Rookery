@@ -6,6 +6,10 @@ import { sortBadges } from '../shared/badges.js';
 const VARS = new Set(['chess960', 'koth', '3check', 'anti', 'zh', 'race', 'horde']);
 const varOf = (m) => (m && VARS.has(m.variant) ? m.variant : '');
 export const modesOff = new Set();
+let pausedMsg = '';
+/** Maintenance: while a message is set, nobody can start new games (games already in progress carry on). */
+export const setPaused = (msg) => { pausedMsg = String(msg || ''); if (pausedMsg) clearSeeks(); };
+export const isPaused = () => pausedMsg;
 export const setModesOff = (csv) => { modesOff.clear(); for (const v of String(csv || '').split(',')) if (VARS.has(v)) modesOff.add(v); };
 const rulesOf = (v) => (v === 'koth' || v === '3check' || v === 'anti' || v === 'zh' || v === 'race' || v === 'horde' ? v : null);
 const fenOf = (v) => (v === 'chess960' ? chess960Fen() : v === 'race' ? RACE_FEN : v === 'horde' ? HORDE_FEN : START_FEN);
@@ -374,7 +378,7 @@ export function handle(ws, m) {
     case 'lobby': lobbyListeners.add(ws); return send(ws, { t: 'seeks', seeks: publicSeeks() });
     case 'lobby_leave': lobbyListeners.delete(ws); return;
     case 'seek': case 'quick': {
-      needUser();
+      needUser(); if (pausedMsg) throw new Error(pausedMsg);
       const tc = validTc(m.initial, m.inc); if (!tc) throw new Error('Invalid time control');
       if (modesOff.has(varOf(m))) throw new Error('That game mode is switched off right now'); 
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
@@ -389,7 +393,7 @@ export function handle(ws, m) {
     }
     case 'cancel_seek': needUser(); dropSeeksOf(uid); return send(ws, { t: 'seek_cancelled' });
     case 'accept_seek': {
-      needUser();
+      needUser(); if (pausedMsg) throw new Error(pausedMsg);
       const s = seeks.get(m.id); if (!s) throw new Error('That challenge is no longer available');
       if (s.userId === uid) throw new Error('You cannot accept your own challenge');
       if (activeGameOf(uid)) throw new Error('Finish your current game first');
@@ -399,7 +403,7 @@ export function handle(ws, m) {
       return;
     }
     case 'challenge': {
-      needUser();
+      needUser(); if (pausedMsg) throw new Error(pausedMsg);
       const tc = validTc(m.initial, m.inc); if (!tc) throw new Error('Invalid time control');
       if (modesOff.has(varOf(m))) throw new Error('That game mode is switched off right now'); 
       const target = q.get('SELECT id, username, status FROM users WHERE username=?', String(m.to || ''));
@@ -412,7 +416,7 @@ export function handle(ws, m) {
       return send(ws, { t: 'challenge_sent', id: c.id, to: target.username });
     }
     case 'challenge_accept': {
-      needUser();
+      needUser(); if (pausedMsg) throw new Error(pausedMsg);
       const c = challenges.get(m.id); if (!c || c.to !== uid) throw new Error('Challenge expired');
       if (activeGameOf(uid) || activeGameOf(c.from)) throw new Error('A player already has a game in progress');
       challenges.delete(c.id);

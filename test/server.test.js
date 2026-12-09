@@ -215,6 +215,31 @@ try {
     ok(er && /switched off/.test(er.error), 'a switched-off mode cannot be queued for');
     await A.api('POST', '/api/owner/settings', { modesOff: [] }); o = await A.api('GET', '/api/owner/stats'); ok(o.modesOff.length === 0, 'mode switched back on'); }
 
+  // --- owner tools: maintenance pause, online list, sign-ups, notes, exports; admin audit filter and badge holders
+  { let o = await B.api('POST', '/api/owner/maintenance', { paused: true }); ok(o.status === 403, 'only the owner can pause the site');
+    o = await A.api('GET', '/api/owner/online'); ok(o.status === 200 && Array.isArray(o.users) && o.count >= 0, 'owner sees who is online');
+    o = await B.api('GET', '/api/owner/online'); ok(o.status === 403, 'online list is owner-only');
+    o = await A.api('GET', '/api/owner/signups'); ok(o.status === 200 && o.users.length >= 2 && o.users[0].username, 'owner sees recent sign-ups');
+    o = await A.api('POST', '/api/owner/notes/bob', { note: 'Helpful in chat' }); ok(o.status === 200, 'owner can save a private note');
+    o = await A.api('GET', '/api/owner/notes/bob'); ok(o.note === 'Helpful in chat', 'the note is stored');
+    o = await B.api('GET', '/api/owner/notes/bob'); ok(o.status === 403, 'players cannot read notes');
+    o = await A.api('POST', '/api/owner/notes/bob', { note: '' }); o = await A.api('GET', '/api/owner/notes/bob'); ok(o.note === '', 'an empty note clears it');
+    o = await A.api('GET', '/api/owner/export/users'); ok(o.status === 200 && /^id,username,email/.test(o.csv) && /alice/.test(o.csv) && /\.csv$/.test(o.filename), 'players export is a CSV');
+    o = await A.api('GET', '/api/owner/export/games'); ok(o.status === 200 && /^id,created,white,black/.test(o.csv), 'games export is a CSV');
+    o = await A.api('GET', '/api/owner/export/audit'); ok(o.status === 200 && /owner:note/.test(o.csv), 'audit export includes owner actions');
+    o = await A.api('GET', '/api/owner/export/secrets'); ok(o.status === 404, 'unknown export is refused');
+    o = await B.api('GET', '/api/owner/export/users'); ok(o.status === 403, 'exports are owner-only');
+    o = await A.api('POST', '/api/owner/maintenance', { paused: true, message: 'Back in ten minutes' }); ok(o.status === 200 && o.paused === 'Back in ten minutes', 'owner can pause new games');
+    o = await (await fetch(base + '/api/config')).json(); ok(o.paused === 'Back in ten minutes', 'config tells the site it is paused');
+    o = await A.api('POST', '/api/tournaments', { name: 'Paused cup', tc: '5+0' }); ok(o.status === 503, 'new tournaments are blocked while paused');
+    o = await A.api('POST', '/api/owner/maintenance', { paused: false }); o = await (await fetch(base + '/api/config')).json(); ok(!o.paused, 'resuming clears the pause');
+    o = await A.api('GET', '/api/admin/audit?action=owner:pause'); ok(o.status === 200 && o.log.length >= 1 && o.log.every((l) => l.action.startsWith('owner:pause')), 'audit log can be filtered by action');
+    o = await A.api('GET', '/api/admin/audit?q=bob'); ok(o.log.length >= 1 && Array.isArray(o.actions), 'audit log can be searched');
+    await A.api('POST', '/api/admin/users/' + (await A.api('GET', '/api/owner/users/bob')).id + '/badges', { badge: 'helper', on: true });
+    o = await A.api('GET', '/api/admin/badge-holders'); ok(o.status === 200 && o.holders.helper?.some((h) => h.username === 'bob') && o.total >= 1, 'badge holders are listed');
+    o = await B.api('GET', '/api/admin/badge-holders'); ok(o.status === 403, 'badge holders are admin-only');
+    await A.api('POST', '/api/admin/users/' + (await A.api('GET', '/api/owner/users/bob')).id + '/badges', { badge: 'helper', on: false}); }
+
   // --- tournaments
   const soon = Date.now() + 2500;
   r = await A.api('POST', '/api/tournaments', { name: 'Test Swiss', kind: 'swiss', initial: 60, inc: 0, rounds: 1, startTs: soon }); ok(r.status === 200, 'swiss tournament created'); const tid = r.id;

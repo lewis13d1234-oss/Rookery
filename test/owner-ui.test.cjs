@@ -14,6 +14,20 @@ const base = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   await p.locator('.owner-panel input[aria-label$="Antichess available"]').click(); await p.waitForTimeout(900);
   ok(!(await p.locator('.owner-panel input[aria-label$="Antichess available"]').isChecked()), 'switching a mode off sticks after the panel reloads');
   await p.locator('.owner-panel button:has-text("Send test email")').click(); await p.waitForTimeout(600); ok(/Not sent|sent/.test(await p.innerText('body')), 'test email gives feedback');
+  // new owner tools
+  const open = async (name) => { const d = p.locator('.owner-panel details', { hasText: name }).first(); if (!(await d.evaluate((e) => e.open))) await d.locator('summary').click(); return d; };
+  ok(await p.locator('.owner-panel summary', { hasText: 'Maintenance' }).count() === 1 && await p.locator('.owner-panel summary', { hasText: 'Online now' }).count() === 1 && await p.locator('.owner-panel summary', { hasText: 'New players' }).count() === 1 && await p.locator('.owner-panel summary', { hasText: 'Exports' }).count() === 1, 'panel has Maintenance, Online now, New players and Exports');
+  const m = await open('Maintenance'); await m.locator('input').fill('Back soon'); await m.locator('button:has-text("Pause new games")').click(); await p.waitForTimeout(300);
+  await p.locator('.modal button.danger, .modal button.primary').last().click(); await p.waitForTimeout(900);
+  ok(/New games are paused/.test(await p.innerText('.owner-panel')), 'pausing new games shows the paused state');
+  await (await open('Maintenance')).locator('button:has-text("Resume games")').click(); await p.waitForTimeout(900);
+  ok(!/New games are paused/.test(await p.innerText('.owner-panel')), 'resuming clears the paused state');
+  const on = await open('Online now'); ok(await on.locator('.chip', { hasText: 'boss' }).count() === 1, 'online list shows the owner');
+  const np = await open('New players'); ok(await np.locator('.chip', { hasText: 'boss' }).count() === 1, 'new players list shows the newest account');
+  const pl = await open('Player'); await pl.locator('input[aria-label="Username"]').fill('boss'); await pl.locator('button:has-text("Look up")').click(); await p.waitForTimeout(700);
+  ok(await p.locator('.owner-panel textarea[aria-label="Private note"]').count() === 0, 'no note box for the protected owner account');
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), (await open('Exports')).locator('button:has-text("Players")').click()]);
+  ok(/rookery-users-.*\.csv$/.test(dl.suggestedFilename()), 'players export downloads a CSV');
   ok(errs.length === 0, 'no console errors ' + errs.join(';').slice(0, 200));
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

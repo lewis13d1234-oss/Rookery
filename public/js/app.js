@@ -114,6 +114,6 @@ import('./update-check.js').then(({ startUpdateCheck, showBanner }) => get('/api
   startUpdateCheck({ current: c.build, fetchLatest: async () => (await get('/api/config')).build });
   // Message pinned by the owner: shown on every visit until the person presses OK (once per message).
   let seen = ''; try { seen = localStorage.getItem('rk_pinned_seen') || ''; } catch { /* ignore */ }
-  if (c.pinned && c.pinned !== seen) showBanner('pinned-banner', c.pinned, [['OK', (b) => { b.remove(); try { localStorage.setItem('rk_pinned_seen', c.pinned); } catch { /* ignore */ } }]]);
+  if (c.paused) showBanner('pinned-banner', '\ud83d\udd27 ' + c.paused, []); if (c.pinned && c.pinned !== seen) showBanner('pinned-banner', c.pinned, [['OK', (b) => { b.remove(); try { localStorage.setItem('rk_pinned_seen', c.pinned); } catch { /* ignore */ } }]]);
 })).catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

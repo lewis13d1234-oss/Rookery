@@ -57,6 +57,7 @@ export const BADGES = [
   { id: 'gymregular', icon: '\ud83c\udfcb', name: 'Gym Regular', tone: 'green', desc: 'Shows up for endgame practice again and again.' },
   { id: 'visionary', icon: '\ud83d\udc41', name: 'Board Visionary', tone: 'blue', desc: 'Knows every square without looking at the labels.' },
   { id: 'quickfinger', icon: '\u26a1', name: 'Quick Fingers', tone: 'gold', desc: 'Finds squares at lightning speed in the vision trainer.' },
+  { id: 'sentinel', icon: '\ud83d\udd2d', name: 'Site Sentinel', tone: 'orange', desc: 'Spotted something wrong early and flagged it so it could be fixed.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));
@@ -69,7 +70,7 @@ export const sortBadges = (ids) => BADGES.filter((b) => (ids || []).includes(b.i
 export const BADGE_GROUPS = [
   { id: 'founders', name: 'Founders and supporters', icon: '\ud83c\udfdb', desc: 'People who were here first or backed Rookery.', ids: ['founder', 'friend'] },
   { id: 'testing', name: 'Testing', icon: '\ud83e\uddea', desc: 'Helping try out new builds.', ids: ['tester', 'beta', 'playtester'] },
-  { id: 'bugs', name: 'Bugs and security', icon: '\ud83d\udc1b', desc: 'Finding and fixing problems.', ids: ['bughunter', 'bugfixer', 'squasher', 'security'] },
+  { id: 'bugs', name: 'Bugs and security', icon: '\ud83d\udc1b', desc: 'Finding and fixing problems.', ids: ['bughunter', 'bugfixer', 'squasher', 'security', 'sentinel'] },
   { id: 'community', name: 'Community', icon: '\ud83e\udd1d', desc: 'Looking after other players and clubs.', ids: ['helper', 'mentor', 'welcomer', 'goodsport', 'teamplayer', 'captain', 'organiser', 'translator'] },
   { id: 'creative', name: 'Creative', icon: '\ud83c\udfa8', desc: 'Ideas, art, words and design.', ids: ['ideas', 'designer', 'writer', 'creator', 'streamer', 'stylist', 'tastemaker', 'brandeye', 'tidy', 'snapshot'] },
   { id: 'skill', name: 'Skill and play', icon: '\u265a', desc: 'Strong, steady or stylish chess.', ids: ['champion', 'puzzler', 'analyst', 'veteran', 'streak', 'gambit', 'sparring', 'eagleeye', 'cornerking'] },

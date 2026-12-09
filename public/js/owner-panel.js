@@ -1,6 +1,8 @@
 // Floating owner panel (bottom-left). Only created for the owner account; every action is also enforced and logged by the server.
 import { h, clear, toast, confirmBox, promptBox, cap } from './util.js';
 import { state, get, post, on } from './api.js';
+import { groupedBadges } from '/shared/badges.js';
+import { download } from './util.js';
 
 const KEY = 'rk_owner_panel'; let root = null, body = null, open = false, info = null;
 const saved = () => { try { return localStorage.getItem(KEY) !== 'min'; } catch { return true; } };
@@ -14,8 +16,8 @@ const TAG = { chess960: '🎲 960', koth: '⛰ KotH', '3check': '③ 3-check', a
 
 async function render() {
   clear(body); if (!open) return;
-  let info, st;
-  try { [info, st] = await Promise.all([get('/api/owner/info'), get('/api/owner/stats')]); } catch (e) { body.append(h('p', { class: 'muted small' }, e.message)); return; }
+  let info, st, online = { count: 0, users: [] }, signups = { users: [] };
+  try { [info, st, online, signups] = await Promise.all([get('/api/owner/info'), get('/api/owner/stats'), get('/api/owner/online').catch(() => online), get('/api/owner/signups').catch(() => signups)]); } catch (e) { body.append(h('p', { class: 'muted small' }, e.message)); return; }
   const run = (fn, ok) => async () => { try { const r = await fn(); toast(typeof ok === 'function' ? ok(r) : ok || 'Done', 'success'); render(); } catch (e) { if (e.message !== 'Cancelled') toast(e.message, 'error'); } };
   const sure = async (title, text, label) => { if (!await confirmBox(title, text, label)) throw new Error('Cancelled'); };
   const who = h('input', { class: 'input', placeholder: 'username', 'aria-label': 'Username', value: lookedUp }); const U = () => encodeURIComponent(who.value.trim());
@@ -25,6 +27,7 @@ async function render() {
   const pinned = h('input', { class: 'input', maxlength: 200, placeholder: 'Message shown to everyone who opens the site', 'aria-label': 'Pinned message', value: st.pinned || '' });
   const support = h('input', { class: 'input', type: 'email', maxlength: 254, placeholder: 'Support email shown on the Support page', 'aria-label': 'Support email', value: st.support || '' });
   const words = h('textarea', { class: 'input', rows: 2, placeholder: 'Extra blocked words, separated by commas', 'aria-label': 'Blocked words', value: st.badwords || '' }); words.value = st.badwords || '';
+  const pauseMsg = h('input', { class: 'input', maxlength: 200, placeholder: 'Message shown to players (optional)', 'aria-label': 'Maintenance message', value: st.paused || '' });
   const card = h('div', { class: 'op-card small' });
   const lookup = async () => {
     clear(card); if (!who.value.trim()) return; lookedUp = who.value.trim();
@@ -37,6 +40,14 @@ async function render() {
           h('select', { 'aria-label': 'Role', onchange: (e) => run(() => post(`/api/admin/users/${u.id}/role`, { role: e.target.value }), 'Role updated')() }, ['user', 'mod', 'admin'].map((r) => h('option', { value: r, selected: r === u.role }, r))),
           h('button', { class: 'btn small', onclick: run(async () => { const n = await promptBox('Rename ' + u.username, 'New username'); if (n == null || !n.trim()) throw new Error('Cancelled'); lookedUp = n.trim(); return post(`/api/owner/users/${U()}/rename`, { username: n.trim() }); }, 'Renamed') }, 'Rename'),
           h('button', { class: 'btn small', onclick: run(async () => { await sure('Reset all ratings?', u.username + ' goes back to 1500 in every category.', 'Reset'); return post(`/api/owner/users/${U()}/reset-ratings`); }, 'Ratings reset') }, 'Reset ratings')));
+      if (!u.owner) {
+        const note = h('textarea', { class: 'input', rows: 2, maxlength: 1000, placeholder: 'Private note about this player (only you see it)', 'aria-label': 'Private note' });
+        get(`/api/owner/notes/${encodeURIComponent(u.username)}`).then((r) => { note.value = r.note || ''; }).catch(() => {});
+        const bsel = h('select', { 'aria-label': 'Community badge' }, groupedBadges().map((g) => h('optgroup', { label: g.name }, g.badges.map((b) => h('option', { value: b.id }, b.icon + ' ' + b.name)))));
+        const give = (on) => run(() => post(`/api/admin/users/${u.id}/badges`, { badge: bsel.value, on }), on ? 'Badge given' : 'Badge removed');
+        card.append(note, h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(() => post(`/api/owner/notes/${U()}`, { note: note.value }), 'Note saved') }, 'Save note')),
+          h('div', { class: 'row' }, bsel, h('button', { class: 'btn small', onclick: give(true) }, 'Give'), h('button', { class: 'btn small', onclick: give(false) }, 'Remove')));
+      }
     } catch (e) { card.append(h('span', { class: 'muted' }, e.message)); }
   };
   const games = info.games.length ? info.games.map((g) => h('div', { class: 'op-game' }, h('div', { class: 'small' }, h('a', { href: '#/game/' + g.id }, `${g.white} v ${g.black}`), ` · ${TAG[g.mode] ? TAG[g.mode] + ' · ' : ''}${g.tc} ${g.rated ? 'rated' : 'casual'} · ${g.plies} plies`),
@@ -54,6 +65,12 @@ async function render() {
       h('div', { class: 'row' }, cat, rating, h('button', { class: 'btn small', onclick: run(() => post(`/api/owner/users/${U()}/rating`, { category: cat.value, rating: Number(rating.value) }), 'Rating set') }, 'Set rating')),
       h('div', { class: 'row' }, ach, h('button', { class: 'btn small', onclick: run(() => post(`/api/owner/users/${U()}/achievements`, { id: ach.value }), (r) => r.granted ? 'Achievement granted' : 'They already have it') }, 'Grant'), h('button', { class: 'btn small', onclick: run(() => post(`/api/owner/users/${U()}/achievements`, { all: true }), (r) => `${r.granted} granted`) }, 'All')),
       h('button', { class: 'btn small danger', onclick: run(async () => { await sure('Sign out ' + who.value.trim() + '?', 'Ends their sessions and disconnects them. They can sign in again.', 'Sign out'); return post(`/api/owner/users/${U()}/kick`); }, 'Signed out') }, 'Sign out everywhere')),
+    sec('Maintenance', false, h('p', { class: 'muted small' }, st.paused ? 'New games are paused. Games in progress can finish.' : 'Pause new games and tournaments while you update the site. Games in progress carry on.'),
+      pauseMsg, h('div', { class: 'row' }, st.paused ? h('button', { class: 'btn small primary', onclick: run(() => post('/api/owner/maintenance', { paused: false }), 'Games resumed') }, 'Resume games') : h('button', { class: 'btn small danger', onclick: run(async () => { await sure('Pause new games?', 'Nobody can start a new game or tournament until you resume. Games in progress are not affected.', 'Pause'); return post('/api/owner/maintenance', { paused: true, message: pauseMsg.value }); }, 'New games paused') }, 'Pause new games'))),
+    sec('Online now (' + online.count + ')', false, online.users.length ? h('div', { class: 'op-people' }, online.users.map((u) => h('button', { class: 'chip', title: 'Look up ' + u.username, onclick: () => { who.value = u.username; lookup(); } }, u.username + (u.inGame ? ' \u265f' : '') + (u.role !== 'user' ? ' \u2605' : '')))) : h('p', { class: 'muted small' }, 'Nobody is online right now.')),
+    sec('New players', false, signups.users.length ? h('div', { class: 'op-people' }, signups.users.map((u) => h('button', { class: 'chip', title: `${u.games} games · joined ${ago(u.created_at)}`, onclick: () => { who.value = u.username; lookup(); } }, u.username + ' \u00b7 ' + ago(u.created_at)))) : h('p', { class: 'muted small' }, 'No players yet.')),
+    sec('Exports', false, h('p', { class: 'muted small' }, 'Download your data as spreadsheets (CSV). Each export is recorded in the audit log.'),
+      h('div', { class: 'row' }, [['users', 'Players'], ['games', 'Finished games'], ['audit', 'Audit log']].map(([k, label]) => h('button', { class: 'btn small', onclick: run(async () => { const r = await get('/api/owner/export/' + k); download(r.filename, r.csv, 'text/csv'); return r; }, (r) => label + ' exported (' + r.csv.split('\n').length + ' lines)') }, label)))),
     sec('Site', true, msg,
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(async () => { const r = await post('/api/owner/broadcast', { text: msg.value }); msg.value = ''; return r; }, 'Announcement sent') }, 'Announce'), h('button', { class: 'btn small', title: 'Shows the "new version, refresh" bar to everyone online', onclick: run(() => post('/api/owner/refresh-all'), (r) => `Refresh prompt sent to ${r.online} online`) }, 'Ask all to refresh')),
       pinned, h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: run(() => post('/api/owner/settings', { pinned: pinned.value }), () => (pinned.value.trim() ? 'Pinned message saved' : 'Pinned message cleared')) }, 'Save pinned message'), h('button', { class: 'btn small ghost', onclick: run(() => post('/api/owner/settings', { pinned: '' }), 'Pinned message cleared') }, 'Clear')),

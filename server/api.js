@@ -56,12 +56,12 @@ function fullUser(u) {
 
 // ---------------------------------------------------------------- config
 const setting = (k, d = '') => q.get('SELECT value FROM settings WHERE key=?', k)?.value ?? d;
-export const applyModes = () => { const csv = setting('modesOff', ''); G.setModesOff(csv); TEAM.setOff(csv.split(',').includes('team')); };
+export const applyModes = () => { G.setPaused(setting('paused', '')); const csv = setting('modesOff', ''); G.setModesOff(csv); TEAM.setOff(csv.split(',').includes('team')); };
 export const applyFilter = () => { try { S.configureFilter({ swears: setting('swears', 'off') === 'on', words: setting('badwords', '') }); } catch { /* table not ready yet; applied again after start-up */ } };
 const setSetting = (k, v) => q.run('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', k, String(v));
 // Build id = hash of everything the browser loads, so it changes only when the site really changes (not on every restart).
 const BUILD = (() => { const h = crypto.createHash('sha1'); const walk = (d) => { for (const n of fs.readdirSync(d).sort()) { const f = path.join(d, n); const st = fs.statSync(f); if (st.isDirectory()) walk(f); else { h.update(f.slice(ROOT.length)); h.update(fs.readFileSync(f)); } } }; try { walk(path.join(ROOT, 'public')); walk(path.join(ROOT, 'shared')); } catch {} return h.digest('hex').slice(0, 12); })();
-route('GET', '/api/config', { auth: false }, () => ({ name: 'Rookery', free: true, build: BUILD, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signups: setting('signups', 'open') === 'open', mail: mailMode(), cats: core.ALL_CATS }));
+route('GET', '/api/config', { auth: false }, () => ({ name: 'Rookery', free: true, build: BUILD, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signups: setting('signups', 'open') === 'open', paused: setting('paused', ''), mail: mailMode(), cats: core.ALL_CATS }));
 
 // ---------------------------------------------------------------- auth
 route('GET', '/api/healthz', { auth: false }, () => ({ ok: true, backup: { enabled: backup.status.enabled, lastBackupAt: backup.status.lastBackupAt, error: backup.status.lastError ? 'see server logs' : null } }));
@@ -546,7 +546,7 @@ route('GET', '/api/tournaments', { auth: false }, ({ user }) => {
   return { tournaments: rows.map((t) => ({ id: t.id, name: t.name, kind: t.kind, status: t.status, start_ts: t.start_ts, end_ts: t.end_ts, tc: { initial: t.tc_initial, inc: t.tc_inc }, cat: t.category, rated: !!t.rated, rounds: t.rounds, durationMin: t.duration_min, players: t.players, private: !!t.private, club_id: t.club_id, creator: t.creator, joined: mine.has(t.id) })) };
 });
 route('POST', '/api/tournaments', { auth: 'user', rl: ['tcreate', 10, 3600_000] }, ({ user, body }) => {
-  active(user);
+  active(user); if (setting('paused', '')) throw new HttpError(503, setting('paused', ''));
   const name = vText(body.name, { min: 3, max: 60, field: 'Name' });
   try { const id = T.createTournament(user, { ...body, name, clubId: body.clubId ? Number(body.clubId) : null }); const t = q.get('SELECT * FROM tournaments WHERE id=?', id); if (!body.clubId || true) T.joinTournament(t, user, t.join_code); return { id, joinCode: t.join_code }; }
   catch (e) { throw e instanceof HttpError ? e : bad(e.message); }
@@ -607,7 +607,7 @@ route('POST', '/api/owner/mail-test', { auth: 'user' }, async ({ user }) => {
 });
 route('GET', '/api/owner/stats', { auth: 'user' }, ({ user }) => {
   needOwner(user); const c = (sql, ...a) => q.get(sql, ...a).n; const day = nowMs() - 864e5; let dbSize = 0; try { dbSize = fs.statSync(DB_PATH).size; } catch {}
-  return { build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, team: TEAM.stats(), seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signupsOpen: setting('signups', 'open') === 'open', swears: setting('swears', 'off') === 'on', badwords: setting('badwords', ''), mail: mailMode(), modesOff: setting('modesOff', '').split(',').filter(Boolean), modesToday: modesToday(day) };
+  return { paused: setting('paused', ''), build: BUILD, uptimeMin: Math.round((nowMs() - startedAt) / 60000), online: hub.onlineIds().length, connections: hub.all.size, liveGames: G.stats().live, team: TEAM.stats(), seeks: G.stats().seeks, users: c('SELECT COUNT(*) n FROM users'), newToday: c('SELECT COUNT(*) n FROM users WHERE created_at>?', day), gamesToday: c("SELECT COUNT(*) n FROM games WHERE status='finished' AND created_at>?", day), dbKB: Math.round(dbSize / 1024), backup: { enabled: backup.status.enabled, last: backup.status.lastBackupAt, error: backup.status.lastError }, pinned: setting('pinned'), support: setting('supportEmail', 'rookerysupport@gmail.com'), signupsOpen: setting('signups', 'open') === 'open', swears: setting('swears', 'off') === 'on', badwords: setting('badwords', ''), mail: mailMode(), modesOff: setting('modesOff', '').split(',').filter(Boolean), modesToday: modesToday(day) };
 });
 route('POST', '/api/owner/settings', { auth: 'user' }, ({ user, body }) => {
   needOwner(user);
@@ -633,6 +633,38 @@ route('POST', '/api/owner/seeks/clear', { auth: 'user' }, ({ user }) => { needOw
 route('POST', '/api/owner/broadcast', { auth: 'user' }, ({ user, body }) => { needOwner(user); const text = vText(body.text, { min: 1, max: 200, field: 'Message' }); hub.broadcast({ t: 'announce', text }); audit(user, 'owner:broadcast', '', text); return { ok: true }; });
 route('POST', '/api/owner/refresh-all', { auth: 'user' }, ({ user }) => { needOwner(user); hub.broadcast({ t: 'announce', refresh: true, text: '' }); audit(user, 'owner:refresh-all', ''); return { ok: true, online: hub.onlineIds().length }; });
 route('POST', '/api/owner/backup-now', { auth: 'user' }, async ({ user }) => { needOwner(user); if (!backup.enabled) throw bad('Backups are not configured'); const done = await backup.snapshot(db, DB_PATH, true); return { ok: done, lastBackupAt: backup.status.lastBackupAt, error: backup.status.lastError }; });
+
+// ---- more owner tools: maintenance pause, who is online, recent sign-ups, private notes, CSV exports (all owner-only and logged)
+route('POST', '/api/owner/maintenance', { auth: 'user' }, ({ user, body }) => {
+  needOwner(user); const on = !!body.paused; const msg = on ? vText(body.message || 'Rookery is paused for maintenance. Games in progress can finish; new games will be back soon.', { min: 1, max: 200, field: 'Message' }) : '';
+  setSetting('paused', msg); G.setPaused(msg); audit(user, on ? 'owner:pause' : 'owner:resume', '', msg);
+  if (on) hub.broadcast({ t: 'announce', text: msg }); return { ok: true, paused: msg };
+});
+route('GET', '/api/owner/online', { auth: 'user' }, ({ user }) => {
+  needOwner(user); const ids = hub.onlineIds(); const rows = ids.length ? q.all(`SELECT id, username, role FROM users WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY username COLLATE NOCASE LIMIT 200`, ...ids) : [];
+  return { count: ids.length, users: rows.map((u) => ({ ...u, inGame: !!G.activeGameOf(u.id) })) };
+});
+route('GET', '/api/owner/signups', { auth: 'user' }, ({ user }) => {
+  needOwner(user); return { users: q.all("SELECT u.id, u.username, u.created_at, u.status, (SELECT COUNT(*) FROM games g WHERE g.white_id=u.id OR g.black_id=u.id) games FROM users u ORDER BY u.created_at DESC LIMIT 15") };
+});
+route('GET', '/api/owner/notes/:name', { auth: 'user' }, ({ user, params }) => { needOwner(user); const t = userByName(params.name); return { note: setting('note:' + t.id, '') }; });
+route('POST', '/api/owner/notes/:name', { auth: 'user' }, ({ user, params, body }) => {
+  needOwner(user); const t = userByName(params.name); const note = String(body.note ?? '').slice(0, 1000);
+  if (note.trim()) setSetting('note:' + t.id, note); else q.run('DELETE FROM settings WHERE key=?', 'note:' + t.id);
+  audit(user, 'owner:note', t.username, note.trim() ? 'saved' : 'cleared'); return { ok: true };
+});
+const csvCell = (v) => { let t = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+const toCsv = (cols, rows) => [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\n') + '\n';
+const iso = (t) => (t ? new Date(Number(t)).toISOString() : '');
+route('GET', '/api/owner/export/:kind', { auth: 'user' }, ({ user, params }) => {
+  needOwner(user); const kind = params.kind; let csv;
+  if (kind === 'users') csv = toCsv(['id', 'username', 'email', 'role', 'status', 'created', 'last_seen'], q.all('SELECT id,username,email,role,status,created_at,last_seen FROM users ORDER BY id').map((u) => ({ ...u, created: iso(u.created_at), last_seen: iso(u.last_seen) })));
+  else if (kind === 'audit') csv = toCsv(['when', 'actor', 'action', 'target', 'detail'], q.all('SELECT a.*, (SELECT username FROM users WHERE id=a.actor_id) actor FROM audit_log a ORDER BY id DESC LIMIT 5000').map((a) => ({ when: iso(a.ts), actor: a.actor, action: a.action, target: a.target, detail: a.detail })));
+  else if (kind === 'games') csv = toCsv(['id', 'created', 'white', 'black', 'variant', 'result', 'reason', 'rated'], q.all("SELECT g.id, g.created_at, g.variant, g.result, g.reason, g.rated, g.white_name white, g.black_name black FROM games g WHERE g.status='finished' ORDER BY g.created_at DESC LIMIT 5000").map((g) => ({ ...g, created: iso(g.created_at) })));
+  else throw new HttpError(404, 'Unknown export');
+  audit(user, 'owner:export', kind, csv.split('\n').length - 2 + ' rows'); return { csv, filename: `rookery-${kind}-${new Date().toISOString().slice(0, 10)}.csv` };
+});
+
 route('GET', '/api/admin/stats', { auth: 'user' }, ({ user }) => {
   needMod(user); const day = nowMs() - 864e5;
   const c = (sql, ...a) => q.get(sql, ...a).n;
@@ -702,4 +734,14 @@ route('PUT', '/api/admin/lessons/:id', { auth: 'user', maxBody: 400_000 }, ({ us
   q.run('UPDATE lessons SET title=?, summary=?, level=?, category=?, minutes=?, published=?, steps=? WHERE id=?', vText(body.title ?? l.title, { min: 1, max: 100, field: 'Title' }), vText(body.summary ?? l.summary, { max: 300, field: 'Summary' }), body.level ?? l.level, body.category ?? l.category, vInt(body.minutes ?? l.minutes, { min: 1, max: 120 }), body.published === false ? 0 : 1, JSON.stringify(steps), l.id);
   audit(user, 'lesson-edit', l.id); return { ok: true };
 });
-route('GET', '/api/admin/audit', { auth: 'user' }, ({ user }) => { needAdmin(user); return { log: q.all('SELECT a.*, (SELECT username FROM users WHERE id=a.actor_id) actor FROM audit_log a ORDER BY id DESC LIMIT 100') }; });
+route('GET', '/api/admin/audit', { auth: 'user' }, ({ user, query }) => {
+  needAdmin(user); const action = String(query?.action || '').slice(0, 40), text = String(query?.q || '').slice(0, 60), limit = Math.min(500, Math.max(10, Number(query?.limit) || 100));
+  const where = [], args = []; if (action) { where.push('a.action LIKE ?'); args.push(action + '%'); }
+  if (text) { where.push('(a.target LIKE ? OR a.detail LIKE ? OR (SELECT username FROM users WHERE id=a.actor_id) LIKE ?)'); args.push(`%${text}%`, `%${text}%`, `%${text}%`); }
+  return { log: q.all(`SELECT a.*, (SELECT username FROM users WHERE id=a.actor_id) actor FROM audit_log a ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ${limit}`, ...args),
+    actions: q.all("SELECT DISTINCT substr(action, 1, instr(action || ':', ':') - 1) a FROM audit_log ORDER BY a").map((r) => r.a) };
+});
+route('GET', '/api/admin/badge-holders', { auth: 'user' }, ({ user }) => {
+  needAdmin(user); const rows = q.all('SELECT b.badge, b.ts, u.id, u.username FROM user_badges b JOIN users u ON u.id=b.user_id ORDER BY b.ts DESC');
+  const by = {}; for (const r of rows) (by[r.badge] ||= []).push({ id: r.id, username: r.username, ts: r.ts }); return { holders: by, total: rows.length, people: new Set(rows.map((r) => r.id)).size };
+});

@@ -1,4 +1,4 @@
-import { h, clear, toast, spinner, errorBox, userLink, fmtDate, ago, tabs, modal, confirmBox, promptBox, cap } from '../util.js';
+import { h, clear, toast, debounce, spinner, errorBox, userLink, fmtDate, ago, tabs, modal, confirmBox, promptBox, cap } from '../util.js';
 import { state, get, post, put, del } from '../api.js';
 import { groupedBadges } from '/shared/badges.js';
 
@@ -110,12 +110,25 @@ export default async function admin(root, ctx) {
     },
     async audit() {
       if (!isAdmin) return h('p', { class: 'muted' }, 'Administrators only.');
-      const { log } = await get('/api/admin/audit');
-      return h('div', { class: 'card flush table-wrap' }, h('table', { class: 'table' }, h('thead', null, h('tr', null, ['When', 'Actor', 'Action', 'Target', 'Note'].map((x) => h('th', null, x)))),
-        h('tbody', null, log.map((a) => h('tr', null, h('td', { class: 'small' }, fmtDate(a.ts || a.created_at)), h('td', null, a.actor), h('td', null, a.action), h('td', null, a.target), h('td', { class: 'small' }, a.note || a.detail || ''))))));
+      const first = await get('/api/admin/audit');
+      const wrap = h('div'), results = h('div');
+      const find = h('input', { class: 'input', placeholder: 'Search player or note', 'aria-label': 'Search the audit log' });
+      const kind = h('select', { 'aria-label': 'Action type' }, h('option', { value: '' }, 'All actions'), ...first.actions.map((a) => h('option', { value: a }, a)));
+      const draw = (log) => { clear(results); results.append(h('div', { class: 'card flush table-wrap' }, h('table', { class: 'table' }, h('caption', { class: 'pad muted small', style: { textAlign: 'left' } }, `${log.length} entries`), h('thead', null, h('tr', null, ['When', 'Actor', 'Action', 'Target', 'Note'].map((x) => h('th', null, x)))),
+        h('tbody', null, log.map((a) => h('tr', null, h('td', { class: 'small' }, fmtDate(a.ts || a.created_at)), h('td', null, a.actor), h('td', null, a.action), h('td', null, a.target), h('td', { class: 'small' }, a.note || a.detail || ''))))))); };
+      const run = async () => { try { const r = await get('/api/admin/audit?limit=300&action=' + encodeURIComponent(kind.value) + '&q=' + encodeURIComponent(find.value.trim())); draw(r.log); } catch (e) { toast(e.message, 'error'); } };
+      kind.onchange = run; find.oninput = debounce(run, 300);
+      wrap.append(h('div', { class: 'row', style: { marginBottom: '10px' } }, find, kind), results); draw(first.log); return wrap;
+    },
+    async badges() {
+      if (!isAdmin) return h('p', { class: 'muted' }, 'Administrators only.');
+      const { holders, total, people } = await get('/api/admin/badge-holders');
+      return h('div', null, h('p', { class: 'muted' }, `${total} badges given to ${people} player${people === 1 ? '' : 's'}. Give or remove them from the Users tab or the owner panel.`),
+        ...groupedBadges().map((g) => h('section', { class: 'card', style: { marginBottom: '12px' } }, h('h3', null, g.icon + ' ' + g.name),
+          ...g.badges.map((b) => { const hs = holders[b.id] || []; return h('div', { class: 'row small', style: { alignItems: 'baseline', padding: '3px 0' } }, h('span', { class: 'cbadge ' + b.tone }, b.icon + ' ' + b.name), h('strong', null, String(hs.length)), h('span', { class: 'muted' }, hs.slice(0, 8).map((x) => x.username).join(', ') + (hs.length > 8 ? ` +${hs.length - 8} more` : ''))); }))));
     },
   };
-  const items = [['overview', 'Overview'], ['users', 'Users'], ['reports', 'Reports'], ['flags', 'Fair play'], ['tournaments', 'Tournaments'], ...(isAdmin ? [['puzzles', 'Puzzles'], ['lessons', 'Lessons'], ['audit', 'Audit log']] : [])];
+  const items = [['overview', 'Overview'], ['users', 'Users'], ['reports', 'Reports'], ['flags', 'Fair play'], ['tournaments', 'Tournaments'], ...(isAdmin ? [['puzzles', 'Puzzles'], ['lessons', 'Lessons'], ['badges', 'Badges'], ['audit', 'Audit log']] : [])];
   let token = 0;
   async function show(id) { const my = ++token; clear(panel); panel.append(spinner()); try { const el = await views[id](); if (my !== token) return; clear(panel); panel.append(el); } catch (e) { if (my !== token) return; clear(panel); panel.append(errorBox(e.message)); } }
   root.append(h('h1', null, '🛡 Admin dashboard'), h('p', { class: 'muted' }, 'Signed in as ' + (state.user.owner ? 'owner' : role) + '.'), tabs(items, 'overview', show), panel);
