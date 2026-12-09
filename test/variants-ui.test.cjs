@@ -1,4 +1,5 @@
 // King of the Hill and Three-check in the browser (static edition two-player page and the computer page).
+if (require('fs').readFileSync(require('path').join(__dirname, '../public/js/hidden-pages.js'), 'utf8').match(/HIDDEN_PAGES = \[([^\]]*)\]/)[1].includes("'variants'")) { console.log('SKIPPED: the variants page is switched off in public/js/hidden-pages.js'); process.exit(0); }
 const { chromium, clickMove, watchErrors } = require('./ui-helpers.cjs');
 const file = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
 (async () => {

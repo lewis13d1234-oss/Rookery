@@ -1,4 +1,5 @@
 window.__rkStatic = true; // lets shared pages skip server-only requests
+import { shown } from './hidden-pages.js';
 import { h, $, clear, spinner, errorBox } from './util.js';
 import { state, loadPrefs, applyPrefs, setPrefs, on } from './api.js';
 import { initProfiles, activeProfile, asUser } from './profiles.js';
@@ -21,6 +22,7 @@ async function route() {
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   const cleanups = []; clear(view); view.append(h('div', { class: 'page-loading' }, spinner()));
   let match = null; const params = {}; for (const r of ROUTES) { const m = r.re.exec(path); if (m) { match = r; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); }); break; } }
+  if (match && !shown(match.mod)) match = null;
   for (const a of document.querySelectorAll('[data-nav]')) { const p = a.dataset.nav; a.classList.toggle('active', p === '/' ? path === '/' : path === p || path.startsWith(p + '/')); }
   document.title = 'Rookery — free chess for everyone'; window.scrollTo(0, 0); document.body.classList.remove('menu-open');
   const root = h('div', { class: 'page' });
@@ -45,7 +47,7 @@ function boot() {
   const drawer = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, NAV.map(([p, l]) => h('a', { href: '#' + p, dataset: { nav: p } }, l)));
   const tab = [['/', '⌂', 'Home'], ['/play', '♞', 'Play'], ['/puzzles', '🧩', 'Puzzles'], ['/learn', '📘', 'Learn'], ['/openings', '📖', 'Openings']];
   app.append(header, drawer, h('div', { class: 'scrim', onclick: () => document.body.classList.remove('menu-open') }), view,
-    h('footer', { class: 'footer' }, h('div', null, h('strong', null, 'Rookery'), ' — chess for everyone. ', h('span', { class: 'free-badge' }, '100% free · no ads · no premium')), h('div', { class: 'muted' }, 'Standalone edition: runs entirely in your browser.', ' ', h('a', { href: '#/about' }, 'About'), ' · ', h('a', { href: '#/badges' }, 'Badges'), ' · ', h('a', { href: '#/support', class: 'support-link' }, 'Support: rookerysupport@gmail.com'))),
+    h('footer', { class: 'footer' }, h('div', null, h('strong', null, 'Rookery'), ' — chess for everyone. ', h('span', { class: 'free-badge' }, '100% free · no ads · no premium')), h('div', { class: 'muted' }, 'Standalone edition: runs entirely in your browser.', ' ', h('a', { href: '#/about' }, 'About'), ' · ', shown('badges') && h('a', { href: '#/badges' }, 'Badges'), shown('badges') && ' · ', ' · ', h('a', { href: '#/support', class: 'support-link' }, 'Support: rookerysupport@gmail.com'))),
     h('nav', { class: 'tabbar', 'aria-label': 'Primary' }, tab.map(([p, i, l]) => h('a', { href: '#' + p, dataset: { nav: p } }, h('span', { class: 'ti' }, i), h('span', null, l)))));
   window.addEventListener('hashchange', route); route(); startShortcuts(); startIcons(app); startI18n(app); startUpdateCheck({ current: window.__rk_build, fetchLatest: fetchPageBuild });
 }
