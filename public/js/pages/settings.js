@@ -29,7 +29,7 @@ export default async function settings(root, ctx) {
         h('section', { class: 'card' }, h('h2', null, 'Pieces'), h('div', { class: 'swatches' }, Object.entries(PIECE_SETS).map(([i, n]) => pieceOpt(i, n)))),
         h('section', { class: 'card' }, h('h2', null, 'Background'), h('div', { class: 'swatches' }, Object.entries(BACKGROUNDS).map(([i, n]) => bg(i, n)))),
         h('section', { class: 'card' }, h('h2', null, 'Accent colour'), h('div', { class: 'swatches' }, Object.entries(PROFILE_THEMES).map(([i, v]) => th(i, v)))),
-        h('section', { class: 'card' }, h('h2', null, 'Display'), toggle('Board coordinates', 'coords'), toggle('Highlight legal moves and last move', 'highlight'), toggle('Piece animations', 'animations', 'Turn off for reduced motion'))];
+        h('section', { class: 'card' }, h('h2', null, 'Display'), toggle('Board coordinates', 'coords'), toggle('Blindfold mode', 'blindfold', 'Hides the pieces in games so you can train your visualisation. Hold the peek button to look.'), toggle('Highlight legal moves and last move', 'highlight'), toggle('Piece animations', 'animations', 'Turn off for reduced motion'))];
     },
     sound() {
       const vol = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: state.prefs.volume, 'aria-label': 'Volume', oninput: () => setPrefs({ volume: +vol.value }, false), onchange: () => { setPrefs({ volume: +vol.value }); play('move'); } });

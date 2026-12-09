@@ -20,7 +20,7 @@ export class Board {
     this.root = h('div', { class: 'board', role: 'application', 'aria-label': 'Chess board', tabindex: 0 });
     this.sqLayer = h('div', { class: 'sq-layer' }); this.hlLayer = h('div', { class: 'hl-layer' }); this.pcLayer = h('div', { class: 'pc-layer' });
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.setAttribute('class', 'arrow-layer'); this.svg.setAttribute('viewBox', '0 0 8 8');
-    this.root.append(this.sqLayer, this.hlLayer, this.pcLayer, this.svg); host.append(this.root);
+    this.root.append(this.sqLayer, this.hlLayer, this.pcLayer, this.svg); host.append(this.root); if (this.o.blindable) { host.dataset.blindable = '1'; setTimeout(() => { const par = host.parentElement; if (!par || par.querySelector('.peek-btn')) return; const b = h('button', { class: 'btn small peek-btn', type: 'button', title: 'Hold to show the pieces' }, '\ud83d\udc41 Hold to peek'); const on = () => { document.documentElement.dataset.peek = '1'; }, off = () => { delete document.documentElement.dataset.peek; }; b.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((e) => b.addEventListener(e, off)); b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') on(); }); b.addEventListener('keyup', off); host.after(b); }, 0); }
     this.root.addEventListener('pointerdown', (e) => this.down(e));
     window.addEventListener('pointermove', this._mv = (e) => this.move(e)); window.addEventListener('pointerup', this._up = (e) => this.up(e));
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());

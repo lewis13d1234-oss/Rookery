@@ -29,7 +29,7 @@ export default async function game(root, ctx) {
     const strip = (c, clk) => { const p = pl(c); return playerStrip(p.id ? avatar({ username: p.name, avatar: p.avatar }, 34) : h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' }, 'aria-hidden': 'true' }, '\ud83e\udd16'), p.id ? h('span', null, userLink(p.name), p.badge ? [' ', roleBadge(p.badge)] : null, p.badges?.length ? [' ', communityBadges(p.badges, { max: 3 })] : null) : h('span', null, p.name), p.rating ? `(${p.rating})` : '', clk); };
     clear(topHolder); clear(botHolder); topStrip = strip(top, topClock); botStrip = strip(o, botClock); topHolder.append(topStrip); botHolder.append(botStrip);
     topClock.dataset.c = top; botClock.dataset.c = o;
-    if (!board) board = new Board(boardHost, { kingPromo: chess.variant === 'anti', orientation: o, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: false, legalTargets: (sq) => chess.targets(sq), onMove: onUserMove });
+    if (!board) board = new Board(boardHost, { blindable: true, kingPromo: chess.variant === 'anti', orientation: o, set: state.prefs.pieces, coords: state.prefs.coords !== false, animate: state.prefs.animations !== false, interactive: false, legalTargets: (sq) => chess.targets(sq), onMove: onUserMove });
     else board.setOrientation(o);
     if (chess.variant === 'zh') { if (!pockets) pockets = makePockets(board, { set: state.prefs.pieces, onDrop: onUserDrop }); topHolder.append(pockets.top); botHolder.prepend(pockets.bottom); }
   }

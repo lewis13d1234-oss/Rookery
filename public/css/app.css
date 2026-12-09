@@ -434,3 +434,7 @@ h1, h2, h3, .hero .lead, .lead { hyphens: manual; -webkit-hyphens: manual; text-
 .page > h1:has(+ .game-layout) { max-width: 1180px; margin-left: auto; margin-right: auto; }
 .lesson-body { max-width: 62ch; }
 .lesson-panel h2 { font-family: var(--serif); letter-spacing: -.005em; }
+/* blindfold mode */
+html[data-blindfold="1"]:not([data-peek="1"]) [data-blindable] .pc-layer { opacity: 0; }
+.peek-btn { display: block; margin: 10px auto 0; }
+html[data-blindfold="0"] .peek-btn, html:not([data-blindfold]) .peek-btn { display: none; }
