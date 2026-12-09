@@ -16,7 +16,7 @@ export async function api(method, url, body) {
 export const get = (u) => api('GET', u); export const post = (u, b = {}) => api('POST', u, b); export const put = (u, b = {}) => api('PUT', u, b); export const del = (u) => api('DELETE', u);
 
 // ---------------- preferences (stored on the account when logged in, always mirrored in localStorage)
-export const DEFAULT_PREFS = { theme: 'dark', board: 'ember', pieces: 'rook', sound: true, notify: false, volume: 0.5, soundPack: 'wood', animations: true, bg: 'none', profileTheme: 'ember', coords: true, highlight: true, autoQueen: false, confirmResign: true, premove: true };
+export const DEFAULT_PREFS = { theme: 'dark', board: 'ember', pieces: 'rook', sound: true, notify: false, volume: 0.5, soundPack: 'wood', meows: true, animations: true, bg: 'none', profileTheme: 'ember', coords: true, highlight: true, autoQueen: false, confirmResign: true, premove: true };
 export const BOARDS = {
   ember: ['#ead9b7', '#a8693f', 'Ember'], walnut: ['#f0d9b5', '#b58863', 'Walnut'], moss: ['#eeeed2', '#769656', 'Moss'], slate: ['#dee3e6', '#8ca2ad', 'Slate'],
   ice: ['#e8f1f8', '#6b93b8', 'Ice'], rose: ['#f6e4e4', '#c27a8a', 'Rose'], midnight: ['#8c92ad', '#3b4166', 'Midnight'], sand: ['#f4ead2', '#c9a15b', 'Sand'],
@@ -33,7 +33,7 @@ export function applyPrefs(p = state.prefs) {
   const r = document.documentElement; const t = p.theme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : p.theme;
   r.dataset.theme = t; r.dataset.board = p.board || ''; const b = BOARDS[p.board] || BOARDS.ember; r.style.setProperty('--sq-light', b[0]); r.style.setProperty('--sq-dark', b[1]);
   r.dataset.bg = p.bg; r.dataset.noanim = p.animations ? '0' : '1'; r.style.setProperty('--accent', (PROFILE_THEMES[p.profileTheme] || PROFILE_THEMES.ember)[0]);
-  configureSound({ enabled: p.sound, volume: p.volume, pack: p.soundPack });
+  configureSound({ enabled: p.sound, volume: p.volume, pack: p.soundPack, meows: p.pieces === 'cat' && p.meows !== false });
 }
 export function setPrefs(patch, save = true) {
   state.prefs = { ...state.prefs, ...patch }; try { localStorage.setItem('rk_prefs', JSON.stringify(state.prefs)); } catch {}

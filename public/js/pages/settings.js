@@ -3,7 +3,7 @@ import { modal, promptBox } from '../util.js';
 import { h, clear, toast, avatar, tabs, pickFile, confirmBox, photoToAvatar, parseAvatar, avatarValue, avatarColorPicker } from '../util.js';
 import { state, get, put, post, del, setPrefs, refreshMe, BOARDS, BACKGROUNDS, PROFILE_THEMES, DEFAULT_PREFS } from '../api.js';
 import { PIECE_SETS, pieceSvg } from '../pieces.js';
-import { play } from '../sound.js';
+import { play, meow } from '../sound.js';
 
 const SOUND_PACKS = { wood: 'Wooden', soft: 'Soft', arcade: 'Arcade', none: 'Silent' };
 
@@ -20,7 +20,7 @@ export default async function settings(root, ctx) {
     appearance() {
       const swatch = (id, [l, d, name]) => h('button', { class: 'swatch' + (state.prefs.board === id ? ' active' : ''), title: name, 'aria-label': 'Board ' + name, 'aria-pressed': state.prefs.board === id, onclick: () => { setPrefs({ board: id }); show('appearance'); } },
         h('span', { class: 'mini-board', style: { background: `conic-gradient(${l} 25%, ${d} 0 50%, ${l} 0 75%, ${d} 0)`, backgroundSize: '50% 50%' } }), h('span', null, name));
-      const pieceOpt = (id, name) => h('button', { class: 'swatch' + (state.prefs.pieces === id ? ' active' : ''), 'aria-pressed': state.prefs.pieces === id, onclick: () => { setPrefs({ pieces: id }); show('appearance'); } }, h('span', { class: 'piece-prev', innerHTML: '' }, pieceNode('w', 'n', id), pieceNode('b', 'q', id)), h('span', null, name));
+      const pieceOpt = (id, name) => h('button', { class: 'swatch' + (state.prefs.pieces === id ? ' active' : ''), 'aria-pressed': state.prefs.pieces === id, onclick: () => { setPrefs({ pieces: id }); show('appearance'); if (id === 'cat') meow('n'); } }, h('span', { class: 'piece-prev', innerHTML: '' }, pieceNode('w', 'n', id), pieceNode('b', 'q', id)), h('span', null, name));
       const bg = (id, name) => h('button', { class: 'swatch' + (state.prefs.bg === id ? ' active' : ''), 'aria-pressed': state.prefs.bg === id, onclick: () => { setPrefs({ bg: id }); show('appearance'); } }, h('span', { class: 'bg-prev', dataset: { bg: id } }), h('span', null, name));
       const th = (id, [c, name]) => h('button', { class: 'swatch' + (state.prefs.profileTheme === id ? ' active' : ''), 'aria-pressed': state.prefs.profileTheme === id, onclick: () => { setPrefs({ profileTheme: id }); show('appearance'); } }, h('span', { class: 'color-prev', style: { background: c } }), h('span', null, name));
       const themeSeg = h('div', { class: 'seg' }, [['dark', '☾ Dark'], ['light', '☀ Light'], ['system', '🖥 System']].map(([v, l]) => h('button', { class: state.prefs.theme === v ? 'active' : '', onclick: () => { setPrefs({ theme: v }); show('appearance'); } }, l)));
@@ -34,7 +34,7 @@ export default async function settings(root, ctx) {
     sound() {
       const vol = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: state.prefs.volume, 'aria-label': 'Volume', oninput: () => setPrefs({ volume: +vol.value }, false), onchange: () => { setPrefs({ volume: +vol.value }); play('move'); } });
       const packs = h('div', { class: 'seg' }, Object.entries(SOUND_PACKS).map(([v, l]) => h('button', { class: state.prefs.soundPack === v ? 'active' : '', onclick: () => { setPrefs({ soundPack: v }); show('sound'); setTimeout(() => play('capture'), 50); } }, l)));
-      return [h('section', { class: 'card' }, h('h2', null, 'Sound'), toggle('Sound effects', 'sound'), h('label', { class: 'field' }, h('span', null, 'Volume'), vol), h('div', { class: 'field' }, h('span', null, 'Sound pack'), packs),
+      return [h('section', { class: 'card' }, h('h2', null, 'Sound'), toggle('Sound effects', 'sound'), toggle('Cat meows', 'meows', 'With the cat piece set, every piece has its own meow.'), h('label', { class: 'field' }, h('span', null, 'Volume'), vol), h('div', { class: 'field' }, h('span', null, 'Sound pack'), packs),
         h('div', { class: 'row' }, ['move', 'capture', 'check', 'castle', 'notify'].map((k) => h('button', { class: 'btn small', onclick: () => play(k) }, '▶ ' + k))))];
     },
     gameplay() { return [h('section', { class: 'card' }, h('h2', null, 'Gameplay'), toggle('Notify me when it is my move', 'notify', 'Flashes the tab title when you are in another tab; also shows a notification if your browser allows it.'), toggle('Auto-queen promotions', 'autoQueen', 'Promote to a queen without asking'), toggle('Confirm before resigning', 'confirmResign'), toggle('Premoves', 'premove', "Queue a move while it is your opponent's turn; it plays instantly when they move if it is legal"))]; },
