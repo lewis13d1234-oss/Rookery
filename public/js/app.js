@@ -8,7 +8,7 @@ for (const m of ['append', 'prepend']) { const orig = Element.prototype[m]; Elem
 
 const ROUTES = [
   ['/', 'home'], ['/play', 'play'], ['/watch', 'play', 'watch'], ['/play/computer', 'computer'], ['/play/local', 'local'], ['/team', 'team'], ['/team/:id', 'team'], ['/game/:id', 'game'], ['/join/:code', 'game', 'join'],
-  ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/variants', 'variants'], ['/endgames', 'endgames'], ['/train', 'train'], ['/train/:eco', 'train', 'line'], ['/endgames/:id', 'endgames', 'drill'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
+  ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/variants', 'variants'], ['/endgames', 'endgames'], ['/badges', 'badges'], ['/train', 'train'], ['/train/:eco', 'train', 'line'], ['/endgames/:id', 'endgames', 'drill'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
   ['/analysis', 'analysis'], ['/editor', 'editor'], ['/support', 'support'], ['/about', 'about'], ['/botmatch', 'botmatch'], ['/analysis/:id', 'analysis'], ['/u/:name', 'profile'], ['/leaderboard', 'leaderboard'],
   ['/friends', 'social', 'friends'], ['/messages', 'social', 'messages'], ['/messages/:name', 'social', 'messages'],
   ['/clubs', 'clubs'], ['/clubs/:id', 'clubs', 'club'], ['/tournaments', 'tournaments'], ['/tournaments/new', 'tournaments', 'create'], ['/tournaments/:id', 'tournaments', 'detail'],
@@ -97,7 +97,7 @@ async function boot() {
   headerEl = buildHeader();
   const drawer = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, NAV.map(([p, l]) => h('a', { href: '#' + p, onclick: closeMenus, dataset: { nav: p } }, l)), h('a', { href: '#/watch', onclick: closeMenus }, 'Watch live games'), h('a', { href: '#/friends', onclick: closeMenus }, 'Friends'), h('a', { href: '#/settings', onclick: closeMenus }, 'Settings'));
   app.append(headerEl, drawer, h('div', { class: 'scrim', onclick: closeMenus }), view,
-    h('footer', { class: 'footer' }, h('div', null, h('strong', null, 'Rookery'), ' — chess for everyone. ', h('span', { class: 'free-badge' }, '100% free · no ads · no premium'), ' Open source.'), h('div', { class: 'muted' }, h('a', { href: '#/play' }, 'Play'), ' · ', h('a', { href: '#/learn' }, 'Learn'), ' · ', h('a', { href: '#/analysis' }, 'Analysis'), ' · ', h('a', { href: '#/settings' }, 'Settings'), ' · ', h('a', { href: '#/about' }, 'About'), ' · ', h('a', { href: '#/support', class: 'support-link' }, 'Support: rookerysupport@gmail.com'))),
+    h('footer', { class: 'footer' }, h('div', null, h('strong', null, 'Rookery'), ' — chess for everyone. ', h('span', { class: 'free-badge' }, '100% free · no ads · no premium'), ' Open source.'), h('div', { class: 'muted' }, h('a', { href: '#/play' }, 'Play'), ' · ', h('a', { href: '#/learn' }, 'Learn'), ' · ', h('a', { href: '#/analysis' }, 'Analysis'), ' · ', h('a', { href: '#/settings' }, 'Settings'), ' · ', h('a', { href: '#/about' }, 'About'), ' · ', h('a', { href: '#/badges' }, 'Badges'), ' · ', h('a', { href: '#/support', class: 'support-link' }, 'Support: rookerysupport@gmail.com'))),
     buildTabbar());
   try { await refreshMe(); } catch (e) { console.warn(e); }
   initGlobalHandlers(navigate);

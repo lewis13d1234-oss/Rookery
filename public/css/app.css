@@ -438,3 +438,12 @@ h1, h2, h3, .hero .lead, .lead { hyphens: manual; -webkit-hyphens: manual; text-
 html[data-blindfold="1"]:not([data-peek="1"]) [data-blindable] .pc-layer { opacity: 0; }
 .peek-btn { display: block; margin: 10px auto 0; }
 html[data-blindfold="0"] .peek-btn, html:not([data-blindfold]) .peek-btn { display: none; }
+/* badges page and grouped picker */
+.badge-jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 18px; }
+.badge-jump .chip { text-decoration: none; }
+.badge-group { margin-bottom: 14px; scroll-margin-top: 80px; }
+.badge-group h2 { margin: 0 0 2px; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 16px; margin-top: 12px; }
+.badge-tile { display: flex; gap: 10px; align-items: flex-start; }
+.badge-tile .cbadge { font-size: 1.15rem; padding: 6px 10px; margin-top: 1px; }
+.badge-group-title { margin: 12px 0 4px; font: 700 .9rem var(--serif); color: var(--accent); }

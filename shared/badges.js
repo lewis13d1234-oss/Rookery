@@ -51,7 +51,6 @@ export const BADGES = [
   { id: 'blindfolder', icon: '\ud83d\udd76', name: 'Blindfold Boss', tone: 'purple', desc: 'Trains visualisation with blindfold mode.' },
   { id: 'confettikid', icon: '\ud83c\udf89', name: 'Confetti Kid', tone: 'orange', desc: 'Celebrates every win with a shower of confetti.' },
   { id: 'snapshot', icon: '\ud83d\udcf8', name: 'Snapshot Artist', tone: 'teal', desc: 'Saves boards as images to share with friends.' },
-  { id: 'nightowl', icon: '\ud83e\udd89', name: 'Night Owl', tone: 'purple', desc: 'Plays their best chess after dark.' },
   { id: 'cornerking', icon: '\ud83d\udc51', name: 'Corner Crusher', tone: 'green', desc: 'Knows how to trap a king in the corner.' },
   { id: 'bookworm', icon: '\ud83d\udcda', name: 'Bookworm', tone: 'teal', desc: 'Memorises opening lines in the opening trainer.' },
   { id: 'theorist', icon: '\ud83e\uddea', name: 'Theory Nerd', tone: 'purple', desc: 'Knows the book moves ten moves deep.' },
@@ -62,3 +61,23 @@ export const BADGE_IDS = new Set(BADGES.map((b) => b.id));
 export const badgeInfo = (id) => BADGES.find((b) => b.id === id) || null;
 /** Puts badge ids in catalogue order and drops unknown ones. */
 export const sortBadges = (ids) => BADGES.filter((b) => (ids || []).includes(b.id)).map((b) => b.id);
+
+/** Categories for browsing and for the owner badge picker. Every badge sits in exactly one group (checked by the tests);
+ *  a new badge that is not listed here still shows up, under "More". */
+export const BADGE_GROUPS = [
+  { id: 'founders', name: 'Founders and supporters', icon: '\ud83c\udfdb', desc: 'People who were here first or backed Rookery.', ids: ['founder', 'friend'] },
+  { id: 'testing', name: 'Testing', icon: '\ud83e\uddea', desc: 'Helping try out new builds.', ids: ['tester', 'beta', 'playtester'] },
+  { id: 'bugs', name: 'Bugs and security', icon: '\ud83d\udc1b', desc: 'Finding and fixing problems.', ids: ['bughunter', 'bugfixer', 'squasher', 'security'] },
+  { id: 'community', name: 'Community', icon: '\ud83e\udd1d', desc: 'Looking after other players and clubs.', ids: ['helper', 'mentor', 'welcomer', 'goodsport', 'teamplayer', 'captain', 'organiser', 'translator'] },
+  { id: 'creative', name: 'Creative', icon: '\ud83c\udfa8', desc: 'Ideas, art, words and design.', ids: ['ideas', 'designer', 'writer', 'creator', 'streamer', 'stylist', 'tastemaker', 'brandeye', 'tidy', 'snapshot'] },
+  { id: 'skill', name: 'Skill and play', icon: '\u265a', desc: 'Strong, steady or stylish chess.', ids: ['champion', 'puzzler', 'analyst', 'veteran', 'streak', 'gambit', 'sparring', 'eagleeye', 'cornerking'] },
+  { id: 'modes', name: 'Game modes', icon: '\ud83c\udfb2', desc: 'Trying every way to play.', ids: ['variants', 'chess960', 'dropper', 'racer', 'swarm', 'guide', 'allrounder', 'explorer', 'trailblazer', 'variantnerd'] },
+  { id: 'learning', name: 'Learning', icon: '\ud83d\udcda', desc: 'Practice, openings and endgames.', ids: ['bookworm', 'theorist', 'endgamer', 'gymregular'] },
+  { id: 'fun', name: 'Just for fun', icon: '\ud83c\udf89', desc: 'Memes, cats and good vibes.', ids: ['meme', 'catperson', 'confettikid', 'nightowl', 'blindfolder'] },
+];
+/** Groups with their badge objects, in order. Badges missing from every group land in a final "More" group. */
+export function groupedBadges() {
+  const used = new Set(BADGE_GROUPS.flatMap((g) => g.ids)); const out = BADGE_GROUPS.map((g) => ({ ...g, badges: g.ids.map(badgeInfo).filter(Boolean) }));
+  const rest = BADGES.filter((b) => !used.has(b.id)); if (rest.length) out.push({ id: 'more', name: 'More', icon: '\u2728', desc: 'Everything else.', ids: rest.map((b) => b.id), badges: rest });
+  return out.filter((g) => g.badges.length);
+}

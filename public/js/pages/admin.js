@@ -1,12 +1,13 @@
 import { h, clear, toast, spinner, errorBox, userLink, fmtDate, ago, tabs, modal, confirmBox, promptBox, cap } from '../util.js';
 import { state, get, post, put, del } from '../api.js';
-import { BADGES } from '/shared/badges.js';
+import { groupedBadges } from '/shared/badges.js';
 
 // Give or take away community badges (thank-you badges; not staff roles). Each tick saves straight away.
 function badgeEditor(u, reload) {
   const has = new Set(u.badges || []);
-  const box = h('div', { class: 'badge-edit' }, BADGES.map((b) => { const id = 'bd-' + b.id; const cb = h('input', { type: 'checkbox', id, checked: has.has(b.id), onchange: async () => { try { const r = await post(`/api/admin/users/${u.id}/badges`, { badge: b.id, on: cb.checked }); has.clear(); r.badges.forEach((x) => has.add(x)); u.badges = r.badges; } catch (er) { cb.checked = !cb.checked; toast(er.message, 'error'); } } });
-    return h('label', { class: 'badge-edit-row', for: id }, cb, h('span', { class: 'cbadge ' + b.tone }, b.icon), h('span', null, h('strong', null, b.name), h('span', { class: 'muted small' }, ' \u2014 ' + b.desc))); }));
+  const row = (b) => { const id = 'bd-' + b.id; const cb = h('input', { type: 'checkbox', id, checked: has.has(b.id), onchange: async () => { try { const r = await post(`/api/admin/users/${u.id}/badges`, { badge: b.id, on: cb.checked }); has.clear(); r.badges.forEach((x) => has.add(x)); u.badges = r.badges; } catch (er) { cb.checked = !cb.checked; toast(er.message, 'error'); } } });
+    return h('label', { class: 'badge-edit-row', for: id }, cb, h('span', { class: 'cbadge ' + b.tone }, b.icon), h('span', null, h('strong', null, b.name), h('span', { class: 'muted small' }, ' \u2014 ' + b.desc))); };
+  const box = h('div', { class: 'badge-edit' }, groupedBadges().map((g) => h('section', null, h('h4', { class: 'badge-group-title' }, g.icon + ' ' + g.name), ...g.badges.map(row))));
   modal('Badges for ' + u.username, h('div', null, h('p', { class: 'muted small' }, 'Thank-you badges only. They give no powers. Changes save as you tick them.'), box), { onClose: reload });
 }
 

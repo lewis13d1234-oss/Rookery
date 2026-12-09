@@ -133,4 +133,10 @@ for (let t = 0; t < 40; t++) { const c = new Chess(chess960Fen(Math.floor(rnd() 
   { const seen = new Set(); for (let d = 0; d < 14; d++) { const m = modeOfTheDay(new Date(2026, 0, 1 + d)); ok(m.id !== 'standard' && !['knight', 'rook', 'queen'].includes(m.id), 'mode of the day is a variant (' + m.id + ')'); seen.add(m.id); }
     ok(seen.size >= 6, 'mode of the day rotates through the variants'); ok(modeOfTheDay(new Date(2026, 5, 1, 3)).id === modeOfTheDay(new Date(2026, 5, 1, 22)).id, 'mode of the day is stable within a day'); }
   { const pg = '[Variant "Crazyhouse"]\n\n1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. Nf3 Nf6 5. P@e5 Ne4 *'; const r = parsePgnGame(pg); ok(r.moves.length === 10 && r.moves[8] === 'P@e5', 'PGN import understands Crazyhouse drops'); }
+{ const { BADGES, BADGE_GROUPS, groupedBadges } = await import('../shared/badges.js'); const ids = BADGES.map((b) => b.id);
+  ok(new Set(ids).size === ids.length, 'badge ids are unique');
+  const listed = BADGE_GROUPS.flatMap((g) => g.ids); ok(new Set(listed).size === listed.length, 'no badge sits in two categories');
+  ok(ids.every((i) => listed.includes(i)), 'every badge has a category: ' + ids.filter((i) => !listed.includes(i)).join(','));
+  ok(listed.every((i) => ids.includes(i)), 'categories only list real badges');
+  ok(groupedBadges().reduce((n, g) => n + g.badges.length, 0) === ids.length, 'grouped view shows every badge once'); }
 console.log(`modes: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);
