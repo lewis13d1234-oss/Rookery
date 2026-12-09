@@ -55,6 +55,8 @@ export const BADGES = [
   { id: 'bookworm', icon: '\ud83d\udcda', name: 'Bookworm', tone: 'teal', desc: 'Memorises opening lines in the opening trainer.' },
   { id: 'theorist', icon: '\ud83e\uddea', name: 'Theory Nerd', tone: 'purple', desc: 'Knows the book moves ten moves deep.' },
   { id: 'gymregular', icon: '\ud83c\udfcb', name: 'Gym Regular', tone: 'green', desc: 'Shows up for endgame practice again and again.' },
+  { id: 'visionary', icon: '\ud83d\udc41', name: 'Board Visionary', tone: 'blue', desc: 'Knows every square without looking at the labels.' },
+  { id: 'quickfinger', icon: '\u26a1', name: 'Quick Fingers', tone: 'gold', desc: 'Finds squares at lightning speed in the vision trainer.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));
@@ -72,7 +74,7 @@ export const BADGE_GROUPS = [
   { id: 'creative', name: 'Creative', icon: '\ud83c\udfa8', desc: 'Ideas, art, words and design.', ids: ['ideas', 'designer', 'writer', 'creator', 'streamer', 'stylist', 'tastemaker', 'brandeye', 'tidy', 'snapshot'] },
   { id: 'skill', name: 'Skill and play', icon: '\u265a', desc: 'Strong, steady or stylish chess.', ids: ['champion', 'puzzler', 'analyst', 'veteran', 'streak', 'gambit', 'sparring', 'eagleeye', 'cornerking'] },
   { id: 'modes', name: 'Game modes', icon: '\ud83c\udfb2', desc: 'Trying every way to play.', ids: ['variants', 'chess960', 'dropper', 'racer', 'swarm', 'guide', 'allrounder', 'explorer', 'trailblazer', 'variantnerd'] },
-  { id: 'learning', name: 'Learning', icon: '\ud83d\udcda', desc: 'Practice, openings and endgames.', ids: ['bookworm', 'theorist', 'endgamer', 'gymregular'] },
+  { id: 'learning', name: 'Learning', icon: '\ud83d\udcda', desc: 'Practice, openings and endgames.', ids: ['bookworm', 'theorist', 'endgamer', 'gymregular', 'visionary', 'quickfinger'] },
   { id: 'fun', name: 'Just for fun', icon: '\ud83c\udf89', desc: 'Memes, cats and good vibes.', ids: ['meme', 'catperson', 'confettikid', 'nightowl', 'blindfolder'] },
 ];
 /** Groups with their badge objects, in order. Badges missing from every group land in a final "More" group. */

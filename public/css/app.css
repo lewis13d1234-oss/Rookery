@@ -447,3 +447,17 @@ html[data-blindfold="0"] .peek-btn, html:not([data-blindfold]) .peek-btn { displ
 .badge-tile { display: flex; gap: 10px; align-items: flex-start; }
 .badge-tile .cbadge { font-size: 1.15rem; padding: 6px 10px; margin-top: 1px; }
 .badge-group-title { margin: 12px 0 4px; font: 700 .9rem var(--serif); color: var(--accent); }
+/* board vision trainer */
+.vis-wrap { display: grid; grid-template-columns: minmax(0, 560px) minmax(240px, 1fr); gap: 20px; align-items: start; margin-top: 10px; }
+.vis-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.vis-sq { position: relative; border: 0; padding: 0; cursor: pointer; font: inherit; transition: filter .12s; }
+.vis-sq.lt { background: var(--sq-light); } .vis-sq.dk { background: var(--sq-dark); }
+.vis-sq:hover { filter: brightness(1.12); } .vis-sq:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.vis-sq.good { background: #3fae6a; } .vis-sq.bad { background: #d4553e; }
+.vis-co { position: absolute; left: 4px; bottom: 2px; font-size: .7rem; font-weight: 700; opacity: .6; pointer-events: none; }
+.vis-target { font: 700 4rem var(--serif); text-align: center; letter-spacing: .02em; color: var(--accent); }
+.vis-stats { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 14px; }
+.vis-stat { font-weight: 700; }
+.vis-side .btn.large { width: 100%; }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 820px) { .vis-wrap { grid-template-columns: 1fr; } .vis-target { font-size: 3rem; } }
