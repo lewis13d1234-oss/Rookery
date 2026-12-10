@@ -58,6 +58,9 @@ export const BADGES = [
   { id: 'visionary', icon: '\ud83d\udc41', name: 'Board Visionary', tone: 'blue', desc: 'Knows every square without looking at the labels.' },
   { id: 'quickfinger', icon: '\u26a1', name: 'Quick Fingers', tone: 'gold', desc: 'Finds squares at lightning speed in the vision trainer.' },
   { id: 'sentinel', icon: '\ud83d\udd2d', name: 'Site Sentinel', tone: 'orange', desc: 'Spotted something wrong early and flagged it so it could be fixed.' },
+  { id: 'piecesmith', icon: '\ud83d\udd28', name: 'Piece Smith', tone: 'orange', desc: 'Designed their own chess piece in the mod workshop.' },
+  { id: 'modmaster', icon: '\ud83e\uddd9', name: 'Mod Master', tone: 'purple', desc: 'Invents pieces so strange the computer needs a minute.' },
+  { id: 'ruleseer', icon: '\ud83d\udcdc', name: 'Rule Weaver', tone: 'teal', desc: 'Writes clever move rules and shares them with others.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
 ];
 export const BADGE_IDS = new Set(BADGES.map((b) => b.id));
@@ -72,7 +75,7 @@ export const BADGE_GROUPS = [
   { id: 'testing', name: 'Testing', icon: '\ud83e\uddea', desc: 'Helping try out new builds.', ids: ['tester', 'beta', 'playtester'] },
   { id: 'bugs', name: 'Bugs and security', icon: '\ud83d\udc1b', desc: 'Finding and fixing problems.', ids: ['bughunter', 'bugfixer', 'squasher', 'security', 'sentinel'] },
   { id: 'community', name: 'Community', icon: '\ud83e\udd1d', desc: 'Looking after other players and clubs.', ids: ['helper', 'mentor', 'welcomer', 'goodsport', 'teamplayer', 'captain', 'organiser', 'translator'] },
-  { id: 'creative', name: 'Creative', icon: '\ud83c\udfa8', desc: 'Ideas, art, words and design.', ids: ['ideas', 'designer', 'writer', 'creator', 'streamer', 'stylist', 'tastemaker', 'brandeye', 'tidy', 'snapshot'] },
+  { id: 'creative', name: 'Creative', icon: '\ud83c\udfa8', desc: 'Ideas, art, words and design.', ids: ['ideas', 'designer', 'writer', 'creator', 'streamer', 'stylist', 'tastemaker', 'brandeye', 'tidy', 'snapshot', 'piecesmith', 'modmaster', 'ruleseer'] },
   { id: 'skill', name: 'Skill and play', icon: '\u265a', desc: 'Strong, steady or stylish chess.', ids: ['champion', 'puzzler', 'analyst', 'veteran', 'streak', 'gambit', 'sparring', 'eagleeye', 'cornerking'] },
   { id: 'modes', name: 'Game modes', icon: '\ud83c\udfb2', desc: 'Trying every way to play.', ids: ['variants', 'chess960', 'dropper', 'racer', 'swarm', 'guide', 'allrounder', 'explorer', 'trailblazer', 'variantnerd'] },
   { id: 'learning', name: 'Learning', icon: '\ud83d\udcda', desc: 'Practice, openings and endgames.', ids: ['bookworm', 'theorist', 'endgamer', 'gymregular', 'visionary', 'quickfinger'] },
