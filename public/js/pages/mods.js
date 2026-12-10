@@ -2,7 +2,7 @@
 import { h, clear, toast, modal } from '../util.js';
 import { state } from '../api.js';
 import { pieceSvg } from '../pieces.js';
-import { play } from '../sound.js';
+import { play, meow } from '../sound.js';
 import { celebrate } from '../confetti.js';
 import { ModGame, BUILTIN, ROLES, ROLE_NAMES, TEMPLATES, LIMITS, parseRules, cleanPiece, ParseError, pickMove, sqName, FILES } from '/shared/modchess.js';
 
@@ -185,7 +185,9 @@ export default async function mods(root, ctx) {
   }
   function describe(r) { const d = game.defs[r.piece]; const nm = d.builtin ? BUILTIN_NAMES[r.piece] : d.name; return `${nm} ${sqName(r.from)}${r.captured ? ' takes ' : ' to '}${sqName(r.to)}${r.promoted ? ' =' + (game.defs[r.promoted].name || '') : ''}${r.check ? '+' : ''}`; }
   function afterMove(rec) {
-    lastMove = [rec.from, rec.to]; const st = game.status(); play(st.over ? 'end' : rec.check ? 'check' : rec.captured ? 'capture' : 'move');
+    lastMove = [rec.from, rec.to]; const st = game.status();
+    if (state.prefs.pieces === 'cat' && state.prefs.meows !== false && !st.over && !rec.check) meow(game.roleOf(rec.piece) || 'q', { sharp: !!rec.captured });
+    else play(st.over ? 'end' : rec.check ? 'check' : rec.captured ? 'capture' : 'move');
     if (st.over) { over = st; if (gameOpts.opp === 'computer' && st.result !== '1/2-1/2' && st.result === (humanSide === 'w' ? '1-0' : '0-1')) celebrate(); }
   }
   function computerMove() {

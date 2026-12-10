@@ -522,3 +522,4 @@ html[data-blindfold="0"] .peek-btn, html:not([data-blindfold]) .peek-btn { displ
 .mm-status { font: 700 1.1rem var(--serif); margin-bottom: 10px; } .mm-status.end { color: var(--accent); }
 .mm-moves { max-height: 300px; overflow: auto; margin: 0 0 12px; padding-left: 1.6rem; font-size: .88rem; line-height: 1.7; }
 @media (max-width: 900px) { .mm-work, .mm-edit-col, .mm-play, .mm-gwrap { grid-template-columns: 1fr; } .mm-grid3 { grid-template-columns: 1fr 1fr; } }
+.meow-test { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
