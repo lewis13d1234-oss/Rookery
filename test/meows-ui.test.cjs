@@ -11,7 +11,8 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
       const param = (o) => new Proxy({ value: 0 }, { get: (t, k) => (k === 'value' ? t.value : (k === 'setValueAtTime' ? (v) => { if (o && o.__f == null) o.__f = v; } : () => {})), set: (t, k, v) => { t[k] = v; return true; } });
       const node = (o) => new Proxy(o || {}, { get: (t, k) => (k in t ? t[k] : (k === 'connect' ? (x) => x : (k === 'frequency' || k === 'gain' || k === 'Q' || k === 'threshold' || k === 'ratio' ? (t[k] = param(t.type === 'sawtooth' ? t : null)) : () => {}))), set: (t, k, v) => { t[k] = v; return true; } });
       window.AudioContext = function () { return { state: 'running', currentTime: 0, sampleRate: 44100, destination: {}, resume() {},
-        createOscillator() { const o = { type: '', start() { if (o.type === 'sawtooth') window.__v.push(Math.round(o.__f)); }, stop() {} }; return node(o); },
+        createOscillator() { const o = { type: '', setPeriodicWave() { o.type = 'sawtooth'; }, start() { if (o.type === 'sawtooth' && (window.__n = (window.__n || 0) + 1) % 2 === 1) window.__v.push(Math.round(o.__f)); }, stop() {} }; return node(o); },
+        createPeriodicWave: () => ({}),
         createBuffer() { return { getChannelData: () => new Float32Array(8) }; }, createBufferSource() { return node({}); },
         createGain: () => node({}), createBiquadFilter: () => node({}), createDynamicsCompressor: () => node({}) }; };
     }, [pieces, meows]);
@@ -32,7 +33,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   { const c = await session('cat', true); await c.goto('file://' + url + '#/play/computer'); await c.waitForTimeout(700);
     await c.locator('button', { hasText: 'Start game' }).click(); await c.waitForTimeout(900); await c.evaluate(() => { window.__v = []; });
     await clickMove(c, 'e2', 'e4'); await c.waitForTimeout(3500);
-    const v = await c.evaluate(() => window.__v.slice()); ok(v.length >= 2, 'against the computer both sides meow (' + v.length + ' meows: ' + v.join(',') + ')'); ok(v[0] === 620, 'your pawn move is the pawn mew'); await c.close(); }
+    const v = await c.evaluate(() => window.__v.slice()); ok(v.length >= 2, 'against the computer both sides meow (' + v.length + ' meows: ' + v.join(',') + ')'); ok(v[0] === Math.round(470 * 0.92), 'your pawn move is the pawn mew'); await c.close(); }
   // settings has buttons to hear each meow
   { const c = await session('rook', true); await c.goto('file://' + url + '#/settings'); await c.waitForTimeout(700); await c.evaluate(() => { window.__v = []; });
     const btns = c.locator('.meow-test button'); ok(await btns.count() === 7, 'settings has seven meow preview buttons');
