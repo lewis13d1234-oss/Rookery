@@ -36,10 +36,8 @@ export function makeCoach(opts) {
     head.replaceChildren(h('span', { class: 'coach-icon', 'aria-hidden': 'true' }, who().icon), h('div', { class: 'grow' }, h('strong', null, who().name), h('div', { class: 'muted small' }, st.on ? who().about : 'Your personal chess coach')),
       h('button', { class: 'btn small' + (st.on ? '' : ' primary'), type: 'button', 'aria-pressed': st.on, onclick: () => { st.on = !st.on; save(st); draw(); if (st.on) { say(line('intro')); prepare(lastFen, lastSans); } else { say(''); review.replaceChildren(); opts.clearHints?.(); } } }, st.on ? 'Turn off' : 'Turn on'));
     tools.replaceChildren();
-    if (st.on) {
-      const sel = h('select', { class: 'input small', 'aria-label': 'Choose coach', onchange: () => { st.who = sel.value; save(st); draw(); say(line('intro')); } }, COACHES.map((c) => h('option', { value: c.id, selected: c.id === st.who }, `${c.icon} ${c.name}`)));
-      tools.append(sel, h('button', { class: 'btn small coach-hint', type: 'button', onclick: askHint }, hintStep ? '👀 Show me' : '💡 Hint'));
-    }
+    if (st.on) tools.append(h('button', { class: 'btn small coach-hint', type: 'button', onclick: askHint }, hintStep ? '👀 Show me' : '💡 Hint'), h('a', { class: 'btn small ghost', href: '#/coach' }, 'Change coach'));
+    else tools.append(h('a', { class: 'btn small ghost', href: '#/coach' }, 'Choose a coach'));
     el.classList.toggle('off', !st.on);
   }
   let lastSans = [];

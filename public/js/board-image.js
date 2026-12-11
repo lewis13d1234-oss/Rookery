@@ -5,7 +5,7 @@ export function parseBoard(fen) { const rows = fen.split(' ')[0].split('/'), out
 export async function boardImage(fen, { orientation = 'w', set = 'rook', size = 800, caption = '' } = {}) {
   const css = getComputedStyle(document.documentElement), light = css.getPropertyValue('--sq-light').trim() || '#ecd9b0', dark = css.getPropertyValue('--sq-dark').trim() || '#a86a3d';
   const pad = caption ? Math.round(size / 10) : 0, c = document.createElement('canvas'); c.width = size; c.height = size + pad; const g = c.getContext('2d'), s = size / 8;
-  g.fillStyle = '#14120e'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#312e2b'; g.fillRect(0, 0, c.width, c.height);
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? dark : light; g.fillRect(x * s, y * s, s, s); }
   const pcs = parseBoard(fen), imgs = {};
   await Promise.all([...new Set(pcs.map((p) => p.color + p.type))].map(async (k) => { imgs[k] = await loadImg(pieceSvg(k[0], k[1], set)); }));

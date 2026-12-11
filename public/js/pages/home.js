@@ -11,17 +11,16 @@ export default async function home(root, ctx) {
   ctx.setTitle('Free chess for everyone');
   const boardHost = h('div', { class: 'hero-board' });
   const user = state.user;
-  const cta = user
-    ? [h('a', { class: 'btn primary large', href: '#/play' }, '♞ Play now'), h('a', { class: 'btn large', href: '#/puzzles' }, '🧩 Solve puzzles')]
-    : [h('a', { class: 'btn primary large', href: '#/play' }, '♞ Play now'), h('a', { class: 'btn large', href: '#/register' }, 'Create free account')];
+  const big = (href, ico, t, d, primary) => h('a', { class: 'play-big' + (primary ? ' primary' : ''), href: '#' + href }, h('span', { class: 'pb-ico', 'aria-hidden': 'true' }, ico), h('span', { class: 'pb-txt' }, h('strong', null, t), h('span', null, d)));
   root.append(
-    h('section', { class: 'hero' },
-      h('div', null,
-        h('h1', null, 'Chess for everyone. ', h('em', null, 'Everything free.')),
-        h('p', { class: 'lead' }, 'Play live games, beat the computer, train with puzzles, learn from lessons, analyse your games and join tournaments. No ads. No premium tier. No locked features — ever.'),
-        h('div', { class: 'hero-actions' }, cta),
-        h('div', { class: 'promise' }, h('span', null, 'No subscriptions'), h('span', null, 'No ads'), h('span', null, 'Every feature unlocked'), h('span', null, 'Open source')), streakChip()),
-      h('div', null, boardHost, h('p', { class: 'muted center small', style: { marginTop: '10px' } }, 'The Opera Game, Paris 1858 — Morphy vs. Duke of Brunswick & Count Isouard'))),
+    h('section', { class: 'hero2' },
+      h('div', { class: 'hero2-board' }, boardHost, h('p', { class: 'muted center small', style: { marginTop: '10px' } }, 'The Opera Game, Paris 1858 \u2014 Morphy vs. Duke of Brunswick & Count Isouard')),
+      h('div', { class: 'hero2-panel' },
+        h('h1', null, 'Play chess online. Free, forever.'),
+        h('p', { class: 'lead' }, 'Live games, computer opponents, puzzles, lessons, a coach and tournaments. No ads. No premium tier. Nothing locked.'),
+        big('/play', '\u265e', 'Play online', 'Real people, any time control', true), big('/play/computer', '\ud83e\udd16', 'Play the computer', 'Six levels, with an optional coach'), big('/puzzles', '\ud83e\udde9', 'Solve puzzles', 'Daily puzzle, Rush and Survival'), big('/coach', '\ud83c\udf93', 'Meet your coach', 'Pick a coach who grades your moves'),
+        user ? null : h('p', { class: 'center', style: { margin: '14px 0 0' } }, h('a', { href: '#/register' }, 'Create a free account'), ' to save games and track your rating.'),
+        h('div', { class: 'promise' }, h('span', null, 'No subscriptions'), h('span', null, 'No ads'), h('span', null, 'Every feature unlocked'), h('span', null, 'Open source')), streakChip())),
   );
   // animated demo game
   const g = new Chess(); const b = new Board(boardHost, { fen: g.fen(), interactive: false, set: state.prefs.pieces, coords: false });

@@ -3,9 +3,13 @@ const { chromium, clickMove } = require('./ui-helpers.cjs');
 const base = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(base + '#/coach'); await p.waitForSelector('.coach-pick');
+  ok(await p.locator('.coach-pick').count() === 5, 'the Coach page offers 5 coaches');
+  await p.click('.coach-pick:has-text("Ember")'); ok(/Ember/.test(await p.innerText('.coach-hero')), 'choosing a coach switches them on');
+  await p.click('.seg button:has-text("Blunder")'); ok(await p.getAttribute('.coach-bubble.big', 'data-kind') === 'blunder' && (await p.innerText('.coach-bubble.big')).length > 10, 'sample lines can be previewed');
   await p.goto(base + '#/play/computer'); await p.waitForSelector('.level');
-  ok(await p.locator('.coach-seg button').count() === 6, 'setup offers No coach + 5 coaches');
-  await p.click('.coach-seg button:has-text("Ember")'); await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
+  ok(await p.locator('.coach-seg button').count() === 2 && await p.locator('.coach-seg a[href="#/coach"]').count() === 1, 'setup shows No coach / your coach and links to the Coach page');
+  await p.click('.level >> nth=0'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
   ok(/Ember/.test(await p.innerText('.coach-head')) && /pumped|GO/.test(await p.innerText('.coach-bubble')), 'chosen coach is on and introduces themselves');
   await clickMove(p, 'e2', 'e4'); await p.waitForFunction(() => document.querySelector('.coach-bubble')?.dataset.kind, null, { timeout: 8000 });
   ok(['best', 'good', 'inaccuracy'].includes(await p.getAttribute('.coach-bubble', 'data-kind')), 'grades the first move');

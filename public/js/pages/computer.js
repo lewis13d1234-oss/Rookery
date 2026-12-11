@@ -30,7 +30,7 @@ export default async function computer(root, ctx) {
     modeNote.textContent = modeInfo(mode).blurb; posRow.hidden = mode !== 'chess960'; nInput.value = n960;
     clear(oddsBox); oddsBox.hidden = !ODDS.has(mode); for (const [v, t] of [[true, 'The computer'], [false, 'Me']]) oddsBox.append(h('button', { class: oddsCpu === v ? 'active' : '', onclick: () => { oddsCpu = v; drawSetup(); } }, t));
     oddsLabel.hidden = !ODDS.has(mode);
-    clear(coachBox); { const pref = coachPref(); for (const [id, t] of [['off', 'No coach'], ...COACHES.map((c) => [c.id, `${c.icon} ${c.name.replace('Coach ', '')}`])]) coachBox.append(h('button', { class: (id === 'off' ? !pref.on : pref.on && pref.who === id) ? 'active' : '', title: COACHES.find((c) => c.id === id)?.about || 'Play without a coach', onclick: () => { setCoachPref(id === 'off' ? { on: false } : { on: true, who: id }); drawSetup(); } }, t)); }
+    clear(coachBox); { const pref = coachPref(), c = COACHES.find((k) => k.id === pref.who) || COACHES[0]; coachBox.append(h('button', { class: !pref.on ? 'active' : '', onclick: () => { setCoachPref({ on: false }); drawSetup(); } }, 'No coach'), h('button', { class: pref.on ? 'active' : '', onclick: () => { setCoachPref({ on: true }); drawSetup(); } }, `${c.icon} ${c.name}`), h('a', { class: 'btn ghost small', href: '#/coach' }, 'Choose a different coach')); }
     clear(colorBox); for (const [c, t] of [['w', '♔ White'], ['r', '🎲 Random'], ['b', '♚ Black']]) colorBox.append(h('button', { class: color === c ? 'active' : '', onclick: () => { color = c; drawSetup(); } }, t));
     clear(tcBox); TCS.forEach(([t], i) => tcBox.append(h('button', { class: tcIdx === i ? 'active' : '', onclick: () => { tcIdx = i; drawSetup(); } }, t)));
   };
