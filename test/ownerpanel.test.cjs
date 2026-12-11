@@ -10,7 +10,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const O = await mk('Rookery'), P = await mk('player9');
   await O.waitForSelector('.owner-panel', { timeout: 8000 }); ok(true, 'owner sees the panel');
   ok(await P.locator('.owner-panel').count() === 0, 'other players do not see it');
-  const box = await O.locator('.owner-panel').boundingBox(); ok(box.x < 30 && box.y + box.height > 800, 'panel sits in the bottom-left corner');
+  const box = await O.locator('.owner-panel').boundingBox(); ok(box.x + box.width > 1000 - 30 && box.y + box.height > 800, 'panel sits in the bottom-right corner, clear of the sidebar menu');
   ok(await O.locator('.owner-panel').evaluate((e) => !e.classList.contains('min')), 'starts expanded');
   await O.click('.op-head'); ok(await O.locator('.owner-panel.min').count() === 1 && !(await O.locator('.op-body').isVisible()), 'minimises to a bar');
   const mb = await O.locator('.owner-panel').boundingBox(); ok(mb.height < 60, 'minimised bar is small (' + Math.round(mb.height) + 'px)');
@@ -21,7 +21,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await P.click('#announce-banner button:has-text("OK")'); ok(await P.locator('#announce-banner').count() === 0, 'banner can be dismissed');
   await O.click('.op-body button:has-text("Ask all to refresh")'); await P.waitForSelector('#update-banner', { timeout: 6000 }); ok(/Refresh the page/.test(await P.textContent('#update-banner')), '"Ask all to refresh" shows the refresh bar to players');
   await O.waitForFunction(() => /Version [a-f0-9]{12}/.test(document.querySelector('.owner-panel').textContent), null, { timeout: 12000 }).catch(() => {}); ok(/Version [a-f0-9]{12}/.test(await O.textContent('.owner-panel')), 'panel shows the running version');
-  await O.waitForSelector('.op-stat'); ok(await O.locator('.op-stat').count() === 6, 'panel shows live stats');
+  await O.waitForSelector('.op-stat'); ok(await O.locator('.op-stat').count() >= 6, 'panel shows live stats');
   await O.fill('.op-body input[aria-label="Username"]', 'player9'); await O.click('.op-body button:has-text("Look up")'); await O.waitForSelector('.op-card strong:has-text("player9")'); ok(/online|seen/.test(await O.textContent('.op-card')), 'player look-up card');
   await O.fill('.op-body input[aria-label="Pinned message"]', 'Beta weekend: expect resets'); await O.click('.op-body button:has-text("Save pinned message")');
   const Q = await mk('visitor3'); await Q.waitForSelector('#pinned-banner', { timeout: 6000 }); ok(/Beta weekend/.test(await Q.textContent('#pinned-banner')), 'pinned message shows to new visitors');

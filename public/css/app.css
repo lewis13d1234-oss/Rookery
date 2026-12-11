@@ -605,3 +605,9 @@ a { font-weight: 600; }
 .coach-feat { font-size: 1.6rem; }
 .chip.good { background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
 .main-nav a[data-nav="/coach"] { --i: "🧑‍🏫"; }
+
+/* owner panel: bottom-right so it never covers the sidebar menu; matches the new look */
+.owner-panel { left: auto; right: 16px; bottom: 16px; background: var(--card); border: 0; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.45), 0 0 0 2px var(--accent); }
+.owner-panel .op-stat { background: var(--bg); }
+@media (max-width: 600px) { .owner-panel { right: 8px; bottom: 64px; width: min(340px, calc(100vw - 16px)); } }
+@media (min-width: 601px) { .toasts { bottom: auto; top: 16px; align-items: flex-end; } }
