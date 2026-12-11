@@ -16,7 +16,7 @@ export async function api(method, url, body) {
 export const get = (u) => api('GET', u); export const post = (u, b = {}) => api('POST', u, b); export const put = (u, b = {}) => api('PUT', u, b); export const del = (u) => api('DELETE', u);
 
 // ---------------- preferences (stored on the account when logged in, always mirrored in localStorage)
-export const DEFAULT_PREFS = { theme: 'dark', board: 'ember', pieces: 'rook', sound: true, notify: false, volume: 0.5, soundPack: 'wood', meows: true, blindfold: false, animations: true, bg: 'none', profileTheme: 'ember', coords: true, highlight: true, autoQueen: false, confirmResign: true, premove: true };
+export const DEFAULT_PREFS = { theme: 'dark', board: 'moss', pieces: 'rook', sound: true, notify: false, volume: 0.5, soundPack: 'wood', meows: true, blindfold: false, animations: true, bg: 'none', profileTheme: 'grass', coords: true, highlight: true, autoQueen: false, confirmResign: true, premove: true };
 export const BOARDS = {
   ember: ['#ead9b7', '#a8693f', 'Ember'], walnut: ['#f0d9b5', '#b58863', 'Walnut'], moss: ['#eeeed2', '#769656', 'Moss'], slate: ['#dee3e6', '#8ca2ad', 'Slate'],
   ice: ['#e8f1f8', '#6b93b8', 'Ice'], rose: ['#f6e4e4', '#c27a8a', 'Rose'], midnight: ['#8c92ad', '#3b4166', 'Midnight'], sand: ['#f4ead2', '#c9a15b', 'Sand'],
@@ -26,9 +26,11 @@ export const BOARDS = {
   lava: ['#3a2a28', '#7a2f1c', 'Lava'], paper: ['#fbfaf5', '#b9b6a8', 'Paper'], night: ['#556078', '#1e2536', 'Night'], lavender: ['#efe9fb', '#9c8bd0', 'Lavender'], cat: ['#f7e8d0', '#c8955f', 'Cat (paw prints)'],
 };
 export const BACKGROUNDS = { none: 'Plain', dusk: 'Dusk gradient', felt: 'Green felt', paper: 'Paper', grid: 'Blueprint grid', aurora: 'Aurora' };
-export const PROFILE_THEMES = { ember: ['#e0a33e', 'Ember'], teal: ['#2ba7a0', 'Teal'], crimson: ['#d4495a', 'Crimson'], indigo: ['#6b78e5', 'Indigo'], forest: ['#5aa05a', 'Forest'], orchid: ['#b86fd1', 'Orchid'] };
+export const PROFILE_THEMES = { grass: ['#81b64c', 'Grass'], ember: ['#e0a33e', 'Ember'], teal: ['#2ba7a0', 'Teal'], crimson: ['#d4495a', 'Crimson'], indigo: ['#6b78e5', 'Indigo'], forest: ['#5aa05a', 'Forest'], orchid: ['#b86fd1', 'Orchid'] };
 
-export function loadPrefs() { let p = {}; try { p = JSON.parse(localStorage.getItem('rk_prefs') || '{}'); } catch {} return { ...DEFAULT_PREFS, ...p }; }
+// one-time look migration: players still on the old defaults move to the new green board and accent (anything they picked themselves is kept)
+export function migratePrefs(p) { if (p.look === 2) return p; const q = { ...p, look: 2 }; if (!q.board || q.board === 'ember') q.board = 'moss'; if (!q.profileTheme || q.profileTheme === 'ember') q.profileTheme = 'grass'; return q; }
+export function loadPrefs() { let p = {}; try { p = JSON.parse(localStorage.getItem('rk_prefs') || '{}'); } catch {} return migratePrefs({ ...DEFAULT_PREFS, ...p }); }
 export function applyPrefs(p = state.prefs) {
   const r = document.documentElement; const t = p.theme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : p.theme;
   r.dataset.theme = t; r.dataset.board = p.board || ''; const b = BOARDS[p.board] || BOARDS.ember; r.style.setProperty('--sq-light', b[0]); r.style.setProperty('--sq-dark', b[1]);
@@ -44,7 +46,7 @@ export function setPrefs(patch, save = true) {
 export async function refreshMe() {
   const { user } = await get('/api/me');
   state.user = user;
-  if (user?.prefs && Object.keys(user.prefs).length) { state.prefs = { ...DEFAULT_PREFS, ...user.prefs }; try { localStorage.setItem('rk_prefs', JSON.stringify(state.prefs)); } catch {} applyPrefs(); }
+  if (user?.prefs && Object.keys(user.prefs).length) { state.prefs = migratePrefs({ ...DEFAULT_PREFS, ...user.prefs }); try { localStorage.setItem('rk_prefs', JSON.stringify(state.prefs)); } catch {} applyPrefs(); }
   emit('user', user); return user;
 }
 
