@@ -18,7 +18,7 @@ export default async function home(root, ctx) {
       h('div', { class: 'hero2-panel' },
         h('h1', null, 'Play chess online. Free, forever.'),
         h('p', { class: 'lead' }, 'Live games, computer opponents, puzzles, lessons, a coach and tournaments. No ads. No premium tier. Nothing locked.'),
-        big('/play', '\u265e', 'Play online', 'Real people, any time control', true), big('/play/computer', '\ud83e\udd16', 'Play the computer', 'Six levels, with an optional coach'), big('/puzzles', '\ud83e\udde9', 'Solve puzzles', 'Daily puzzle, Rush and Survival'), big('/coach', '\ud83c\udf93', 'Meet your coach', 'Pick a coach who grades your moves'),
+        big('/play', '\u265e', 'Play online', 'Real people, any time control', true), big('/play/computer', '\ud83e\udd16', 'Play the computer', 'Six levels, with an optional coach'), big('/puzzles', '\ud83e\udde9', 'Solve puzzles', 'Daily puzzle, Rush and Survival'), big('/coach', '\ud83c\udf93', 'Play a coach', 'Five opponents with personality'),
         user ? null : h('p', { class: 'center', style: { margin: '14px 0 0' } }, h('a', { href: '#/register' }, 'Create a free account'), ' to save games and track your rating.'),
         h('div', { class: 'promise' }, h('span', null, 'No subscriptions'), h('span', null, 'No ads'), h('span', null, 'Every feature unlocked'), h('span', null, 'Open source')), streakChip())),
   );

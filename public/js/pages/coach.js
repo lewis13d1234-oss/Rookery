@@ -1,8 +1,9 @@
-// The Coach page: pick who coaches you, turn coaching on or off, and hear how each coach talks.
-// Games against the computer use whatever is chosen here; the game screen only shows a small coach card.
+// The Coach page: play a game against a coach (each has their own strength and personality).
+// Further down: the optional in-game helper, which uses whichever coach is chosen there.
 import { h } from '../util.js';
 import { COACHES, LINES } from '../coach-lines.js';
 import { coachPref, setCoachPref } from '../coach.js';
+import { COACH_OPPS } from '../coach-opp.js';
 
 const SAMPLES = [['best', '★ Best move'], ['good', 'Good move'], ['inaccuracy', '?! Inaccuracy'], ['mistake', '? Mistake'], ['blunder', '?? Blunder'], ['hint1', '💡 Hint'], ['opening', '📖 Opening'], ['mateFor', 'Mate ahead'], ['win', '🏆 You won'], ['lose', 'You lost']];
 const FILL = { san: 'Qxb2', best: 'Nf3', n: '2', name: 'Italian Game' };
@@ -24,13 +25,19 @@ export default async function coachPage(root, ctx) {
     bubble.textContent = sample(who, kind); bubble.dataset.kind = kind;
   }
   toggle.onclick = () => { on = !on; setCoachPref({ on, who }); draw(); };
+  const side = (c) => h('div', { class: 'seg' }, [['w', '♔ White'], ['r', '🎲 Random'], ['b', '♚ Black']].map(([k, t]) => h('button', { type: 'button', class: sides[c.id] === k ? 'active' : '', onclick: () => { sides[c.id] = k; drawOpps(); } }, t)));
+  const sides = {}, opps = h('div', { class: 'coach-grid' });
+  const drawOpps = () => opps.replaceChildren(...COACH_OPPS.map((c) => { sides[c.id] = sides[c.id] || 'r'; return h('div', { class: 'card coach-pick opp' },
+    h('span', { class: 'coach-icon big', 'aria-hidden': 'true' }, c.icon), h('strong', null, c.name), h('span', { class: 'muted small' }, c.style), h('span', { class: 'chip' }, `Strength ≈${c.elo}`), h('span', { class: 'coach-quote' }, '“' + c.start + '”'), side(c),
+    h('a', { class: 'btn primary', href: `#/play/computer?coach=${c.id}&color=${sides[c.id]}` }, `Play ${c.name.replace('Coach ', '')}`)); }));
   root.append(
-    h('h1', null, 'Coach'),
-    h('p', { class: 'lead muted' }, 'A coach watches your games against the computer, grades every move, warns you about threats and helps when you are stuck. Pick the one you like. It is free, like everything here.'),
-    h('section', { class: 'card coach-hero' }, h('div', null, status), toggle, h('a', { class: 'btn primary large', href: '#/play/computer' }, '♞ Play with your coach')),
-    h('h2', { style: { marginTop: '24px' } }, 'Choose your coach'), grid,
-    h('h2', { style: { marginTop: '24px' } }, 'How they will talk to you'), h('p', { class: 'muted' }, 'Tap a situation to hear what your coach says.'), kinds, bubble,
-    h('h2', { style: { marginTop: '24px' } }, 'What a coach does'),
-    h('div', { class: 'grid-3' }, [['★ ? ?! ??', 'Grades every move', 'Each move you play is marked in the move list, from best move to blunder.'], ['💡', 'Two-step hints', 'First a nudge about which piece to look at, then the move itself if you still need it.'], ['↶', 'Take back mistakes', 'Played something silly? Your coach lets you take it back and try again.'], ['📖', 'Names openings', 'Learn the name of the opening you are playing as you play it.'], ['⚠', 'Warns about danger', 'Heads-up about mate threats and big swings in the game.'], ['🔍', 'Reviews the game', 'After the game you get your accuracy and the key moments to look at again.']].map(([i, t, d]) => h('div', { class: 'card' }, h('div', { class: 'coach-feat' }, i), h('h3', { style: { margin: '6px 0' } }, t), h('p', { class: 'muted', style: { margin: 0 } }, d)))));
+    h('h1', null, 'Play a coach'),
+    h('p', { class: 'lead muted' }, 'Each coach is an opponent with their own strength and personality. They chat as you play, and react to checks and captures. Beat them all, from gentle Maple up to deep Sage.'),
+    opps,
+    h('details', { class: 'card coach-helper', style: { marginTop: '24px' } }, h('summary', null, h('strong', null, 'Want a helper during normal games?')),
+      h('p', { class: 'muted' }, 'This is separate from playing a coach. In ordinary games against the computer, a helper can grade your moves, give hints and review the game. Choose who helps and switch it on or off here.'),
+      h('div', { class: 'coach-hero' }, h('div', null, status), toggle), h('h3', { style: { marginTop: '16px' } }, 'Choose your helper'), grid,
+      h('h3', { style: { marginTop: '16px' } }, 'How they will talk to you'), kinds, bubble));
+  drawOpps();
   draw();
 }

@@ -611,3 +611,5 @@ a { font-weight: 600; }
 .owner-panel .op-stat { background: var(--bg); }
 @media (max-width: 600px) { .owner-panel { right: 8px; bottom: 64px; width: min(340px, calc(100vw - 16px)); } }
 @media (min-width: 601px) { .toasts { bottom: auto; top: 16px; align-items: flex-end; } }
+.coach-pick.opp { align-content: start; } .coach-pick.opp .seg { flex-wrap: nowrap; width: 100%; padding: 3px; gap: 2px; } .coach-pick.opp .seg button { flex: 1 1 0; padding: 6px 2px; font-size: .8rem; text-align: center; }
+.coach-pick.opp .btn { width: 100%; } .coach-helper summary { cursor: pointer; } .opp-card { display: grid; gap: 10px; } .opp-card .coach-bubble.big { margin-top: 0; min-height: 3em; font-size: 1rem; padding: 12px 14px; }
