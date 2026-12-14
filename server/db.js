@@ -34,6 +34,21 @@ export function migrate(log = () => {}) {
     tx(() => { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); q.run('INSERT INTO schema_migrations VALUES (?,?)', f, Date.now()); });
     log('applied migration ' + f);
   }
+  allowCoOwnerRole(log);
+}
+
+// SQLite cannot change a CHECK constraint in place, so the users table is rebuilt once to accept the 'coowner' role.
+// The new table is copied from the existing definition (so every later column is kept), then swapped in with foreign keys off.
+function allowCoOwnerRole(log) {
+  const row = q.get("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"); if (!row || row.sql.includes("'coowner'")) return;
+  const idx = q.all("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='users' AND sql IS NOT NULL").map((r) => r.sql);
+  const create = row.sql.replace(/CREATE TABLE\s+"?users"?/i, 'CREATE TABLE users_new').replace("'admin')", "'admin','coowner')");
+  if (!create.includes("'coowner'")) throw new Error('could not extend the role constraint');
+  db.exec('PRAGMA foreign_keys = OFF');
+  try { tx(() => { db.exec(create); db.exec('INSERT INTO users_new SELECT * FROM users'); db.exec('DROP TABLE users'); db.exec('ALTER TABLE users_new RENAME TO users'); for (const i of idx) db.exec(i); }); }
+  finally { db.exec('PRAGMA foreign_keys = ON'); }
+  const bad = db.prepare('PRAGMA foreign_key_check').all(); if (bad.length) log('WARNING: foreign key problems after the role migration: ' + bad.length);
+  log('users table now allows the co-owner role');
 }
 
 export const ACHIEVEMENTS = [

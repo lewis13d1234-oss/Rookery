@@ -21,8 +21,8 @@ export default async function admin(root, ctx) {
   if (!ctx.requireLogin()) return;
   ctx.setTitle('Admin');
   const role = state.user.role;
-  if (!['admin', 'mod'].includes(role)) { root.append(h('div', { class: 'card center' }, h('h1', null, 'Moderators only'), h('p', { class: 'muted' }, 'You do not have access to this page.'), h('a', { class: 'btn', href: '#/' }, 'Go home'))); return; }
-  const isAdmin = role === 'admin'; const panel = h('div'); let refreshT;
+  if (!['admin', 'coowner', 'mod'].includes(role) && !state.user.owner) { root.append(h('div', { class: 'card center' }, h('h1', null, 'Moderators only'), h('p', { class: 'muted' }, 'You do not have access to this page.'), h('a', { class: 'btn', href: '#/' }, 'Go home'))); return; }
+  const isAdmin = role === 'admin' || role === 'coowner' || !!state.user.owner; const panel = h('div'); let refreshT;
   const wrap = (fn) => async () => { try { await fn(); } catch (e) { toast(e.message, 'error'); } };
 
   const views = {
@@ -40,12 +40,12 @@ export default async function admin(root, ctx) {
         const { users } = await get('/api/admin/users?q=' + encodeURIComponent(input.value.trim())); clear(out);
         out.append(h('div', { class: 'card flush table-wrap' }, h('table', { class: 'table' }, h('thead', null, h('tr', null, ['User', 'Email', 'Role', 'Status', 'Joined', 'Flags', ''].map((x) => h('th', null, x)))),
           h('tbody', null, users.map((u) => h('tr', null, h('td', null, userLink(u.username)), h('td', { class: 'small' }, u.email), h('td', null, u.owner ? 'owner' : u.role), h('td', null, h('span', { class: 'pill st-' + u.status }, u.status), u.status_reason ? h('div', { class: 'muted small' }, u.status_reason) : null), h('td', { class: 'small' }, ago(u.created_at)), h('td', null, u.fair_flags || 0),
-            h('td', null, h('div', { class: 'row' }, u.id === state.user.id ? null : u.owner ? h('span', { class: 'muted small' }, 'Protected: owner') : [
+            h('td', null, h('div', { class: 'row' }, u.id === state.user.id ? null : u.owner ? h('span', { class: 'muted small' }, 'Protected: owner') : (u.role === 'coowner' && !state.user.owner) ? h('span', { class: 'muted small' }, 'Protected: co-owner') : [
               u.status === 'active' ? [h('button', { class: 'btn small', onclick: () => moderate(u, 'suspended') }, 'Suspend'), h('button', { class: 'btn small danger', onclick: () => moderate(u, 'banned') }, 'Ban')] : h('button', { class: 'btn small', onclick: () => moderate(u, 'active') }, 'Restore'),
               isAdmin ? h('button', { class: 'btn small ghost', onclick: wrap(async () => { const r = await post(`/api/admin/users/${u.id}/reset-link`); modal('Password reset link', h('div', null, h('p', null, 'Give this one-hour link to the user:'), h('input', { readOnly: true, value: r.link, onfocus: (e) => e.target.select() }))); }) }, 'Reset link') : null,
-              isAdmin && (u.role !== 'admin' || state.user.owner) ? h('button', { class: 'btn small danger', 'aria-label': 'Delete ' + u.username, onclick: () => deleteUser(u) }, 'Delete') : null,
+              isAdmin && (!['admin', 'coowner'].includes(u.role) || state.user.owner || (role === 'coowner' && u.role === 'admin')) ? h('button', { class: 'btn small danger', 'aria-label': 'Delete ' + u.username, onclick: () => deleteUser(u) }, 'Delete') : null,
               isAdmin ? h('button', { class: 'btn small ghost', 'aria-label': 'Badges for ' + u.username, onclick: () => badgeEditor(u, load) }, '\ud83c\udfc5 Badges' + (u.badges?.length ? ' (' + u.badges.length + ')' : '')) : null,
-              isAdmin ? h('select', { 'aria-label': 'Role for ' + u.username, onchange: async (e) => { try { await post(`/api/admin/users/${u.id}/role`, { role: e.target.value }); toast('Role updated', 'success'); } catch (er) { toast(er.message, 'error'); load(); } } }, ['user', 'mod', 'admin'].map((r) => h('option', { value: r, selected: r === u.role }, r))) : null]))))))));
+              isAdmin ? h('select', { 'aria-label': 'Role for ' + u.username, onchange: async (e) => { try { await post(`/api/admin/users/${u.id}/role`, { role: e.target.value }); toast('Role updated', 'success'); } catch (er) { toast(er.message, 'error'); load(); } } }, (state.user.owner ? ['user', 'mod', 'admin', 'coowner'] : ['user', 'mod', 'admin']).map((r) => h('option', { value: r, selected: r === u.role }, r === 'coowner' ? 'co-owner' : r))) : null]))))))));
       }
       async function deleteUser(u) {
         const reason = await promptBox('Delete ' + u.username + ' permanently?', 'Reason (shown in the audit log). This cannot be undone.'); if (reason == null) return;
@@ -131,7 +131,7 @@ export default async function admin(root, ctx) {
   const items = [['overview', 'Overview'], ['users', 'Users'], ['reports', 'Reports'], ['flags', 'Fair play'], ['tournaments', 'Tournaments'], ...(isAdmin ? [['puzzles', 'Puzzles'], ['lessons', 'Lessons'], ['badges', 'Badges'], ['audit', 'Audit log']] : [])];
   let token = 0;
   async function show(id) { const my = ++token; clear(panel); panel.append(spinner()); try { const el = await views[id](); if (my !== token) return; clear(panel); panel.append(el); } catch (e) { if (my !== token) return; clear(panel); panel.append(errorBox(e.message)); } }
-  root.append(h('h1', null, '🛡 Admin dashboard'), h('p', { class: 'muted' }, 'Signed in as ' + (state.user.owner ? 'owner' : role) + '.'), tabs(items, 'overview', show), panel);
+  root.append(h('h1', null, '🛡 Admin dashboard'), h('p', { class: 'muted' }, 'Signed in as ' + (state.user.owner ? 'owner' : role === 'coowner' ? 'co-owner' : role) + '.'), tabs(items, 'overview', show), panel);
   ctx.onCleanup(() => clearTimeout(refreshT));
   show('overview');
 }

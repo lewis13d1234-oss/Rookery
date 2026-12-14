@@ -214,6 +214,28 @@ try {
     await sleep(300); A.msgs.length = 0; A.send({ t: 'quick', initial: 300, inc: 0, rated: false, variant: 'anti' }); const er = await A.wait((m) => m.t === 'error', 3000).catch(() => null);
     ok(er && /switched off/.test(er.error), 'a switched-off mode cannot be queued for');
     await A.api('POST', '/api/owner/settings', { modesOff: [] }); o = await A.api('GET', '/api/owner/stats'); ok(o.modesOff.length === 0, 'mode switched back on'); }
+  // --- co-owner rank: owner-level tools for someone the owner appoints, minus the few owner-only things (carol is appointed, bob is the admin/player)
+  { const D = C, E = B;
+    const idOf = async (n) => { const x = await A.api('GET', '/api/admin/users?q=' + n); return (x.users || []).find((u) => u.username === n)?.id; };
+    const carol = await idOf('carol'), bobId = await idOf('bob'), aliceId = await idOf('alice'); let o;
+    o = await E.api('POST', `/api/admin/users/${carol}/role`, { role: 'coowner' }); ok(o.status === 403, 'a normal player cannot appoint a co-owner');
+    o = await A.api('POST', `/api/admin/users/${carol}/role`, { role: 'coowner' }); ok(o.status === 200, 'the owner appoints a co-owner');
+    o = await D.api('GET', '/api/me'); ok(o.user.role === 'coowner' && o.user.coowner === true && !o.user.owner, 'the co-owner is flagged on their own account');
+    o = await D.api('GET', '/api/owner/stats'); ok(o.status === 200, 'a co-owner can use the owner tools');
+    o = await D.api('GET', '/api/admin/stats'); ok(o.status === 200, 'a co-owner can use the admin tools');
+    o = await D.api('POST', `/api/admin/users/${bobId}/status`, { status: 'suspended', days: 0.01, reason: 'test' }); ok(o.status === 200, 'a co-owner can moderate players');
+    await D.api('POST', `/api/admin/users/${bobId}/status`, { status: 'active' }); await E.api('POST', '/api/auth/login', { username: 'bob', password: 'hunter2hunter2' });
+    o = await D.api('POST', `/api/admin/users/${bobId}/role`, { role: 'admin' }); ok(o.status === 200, 'a co-owner can make an admin');
+    o = await D.api('POST', `/api/admin/users/${bobId}/role`, { role: 'coowner' }); ok(o.status === 403, 'a co-owner cannot appoint another co-owner');
+    o = await D.api('GET', '/api/owner/export/users'); ok(o.status === 403, 'exports stay owner-only');
+    o = await D.api('POST', '/api/owner/backup-now'); ok(o.status === 403, 'backups stay owner-only');
+    o = await D.api('POST', '/api/owner/users/alice/kick'); ok(o.status === 403, 'a co-owner cannot act on the owner');
+    o = await D.api('POST', `/api/admin/users/${aliceId}/status`, { status: 'banned' }); ok(o.status === 403, 'a co-owner cannot moderate the owner');
+    o = await E.api('POST', `/api/admin/users/${carol}/status`, { status: 'banned' }); ok(o.status === 403, 'an admin cannot moderate a co-owner');
+    o = await E.api('POST', `/api/admin/users/${carol}/role`, { role: 'user' }); ok(o.status === 403, 'an admin cannot demote a co-owner');
+    await A.api('POST', `/api/admin/users/${bobId}/role`, { role: 'user' });
+    o = await A.api('POST', `/api/admin/users/${carol}/role`, { role: 'user' }); ok(o.status === 200, 'the owner can remove a co-owner');
+    o = await D.api('GET', '/api/owner/stats'); ok(o.status === 403, 'a removed co-owner loses the owner tools'); }
 
   // --- owner tools: maintenance pause, online list, sign-ups, notes, exports; admin audit filter and badge holders
   { let o = await B.api('POST', '/api/owner/maintenance', { paused: true }); ok(o.status === 403, 'only the owner can pause the site');

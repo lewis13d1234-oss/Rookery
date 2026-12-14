@@ -28,7 +28,7 @@ export const isOwner = (u) => { const o = (process.env.ROOKERY_ADMIN_USERNAME ||
 let badgeMap = null; // loaded on first use (the migration that creates the table runs after this module is imported)
 const loadBadges = () => { const m = new Map(); for (const r of q.all('SELECT user_id, badge FROM user_badges')) (m.get(r.user_id) || m.set(r.user_id, []).get(r.user_id)).push(r.badge); for (const [k, v] of m) m.set(k, sortBadges(v)); badgeMap = m; };
 export const badgesOf = (id) => { if (!badgeMap) loadBadges(); return badgeMap.get(id) || []; };
-const pub = (u) => ({ id: u.id, username: u.username, avatar: avatarUrl(u), country: u.country, online: hub.isOnline(u.id), role: u.role, owner: isOwner(u), badges: badgesOf(u.id) });
+const pub = (u) => ({ id: u.id, username: u.username, avatar: avatarUrl(u), country: u.country, online: hub.isOnline(u.id), role: u.role, owner: isOwner(u), coowner: u.role === 'coowner', badges: badgesOf(u.id) });
 const nowMs = () => Date.now();
 const userByName = (n) => { const u = q.get('SELECT * FROM users WHERE username=?', String(n || '')); if (!u) throw new HttpError(404, 'User not found'); return u; };
 const blockedEither = (a, b) => !!q.get('SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)', a, b, b, a);
@@ -159,7 +159,7 @@ function removeAccount(target, actor, why) {
   if (isOwner(target)) throw new HttpError(403, 'The owner account cannot be deleted');
   if (G.activeGameOf(target.id)) throw bad(actor.id === target.id ? 'Finish or resign your current game first' : 'They are in a game right now');
   if (TEAM.tableOf(target.id)) throw bad(actor.id === target.id ? 'Leave your 2v2 table first' : 'They are at a 2v2 table right now');
-  if (target.role === 'admin' && q.get("SELECT COUNT(*) n FROM users WHERE role='admin'").n <= 1) throw bad('This is the only administrator, so the account cannot be deleted');
+  if ((target.role === 'admin' || target.role === 'coowner') && q.get("SELECT COUNT(*) n FROM users WHERE role IN ('admin','coowner')").n <= 1) throw bad('This is the only administrator, so the account cannot be deleted');
   audit(actor, actor.id === target.id ? 'account:self-delete' : 'account:delete', target.username, why);
   const socks = [...hub.socketsOf(target.id)]; q.run('DELETE FROM users WHERE id=?', target.id); loadBadges();
   for (const ws of socks) { try { ws.close(); } catch { /* already closed */ } }
@@ -172,7 +172,8 @@ route('POST', '/api/me/delete', { auth: 'user', rl: ['delete', 5, 3600_000] }, (
 route('POST', '/api/admin/users/:id/delete', { auth: 'user' }, ({ user, params, body }) => {
   needAdmin(user); const t = q.get('SELECT * FROM users WHERE id=?', Number(params.id)); if (!t) throw new HttpError(404, 'No such user');
   if (t.id === user.id) throw bad('Use Settings to delete your own account');
-  if (t.role === 'admin' && !isOwner(user)) throw new HttpError(403, 'Only the owner can delete an administrator');
+  if (t.role === 'coowner' && !isOwner(user)) throw new HttpError(403, 'Only the owner can delete a co-owner');
+  if (t.role === 'admin' && !isOwner(user) && !isCoOwner(user)) throw new HttpError(403, 'Only the owner or a co-owner can delete an administrator');
   removeAccount(t, user, String(body.reason || '').slice(0, 200)); return { ok: true };
 });
 route('GET', '/api/avatar/:name', { auth: false }, ({ params, res }) => {
@@ -564,10 +565,17 @@ route('POST', '/api/tournaments/:id/join', { auth: 'user' }, ({ params, user, bo
 route('POST', '/api/tournaments/:id/leave', { auth: 'user' }, ({ params, user }) => { const t = q.get('SELECT * FROM tournaments WHERE id=?', params.id); if (!t) throw new HttpError(404, 'Not found'); T.leaveTournament(t, user); return { ok: true }; });
 
 // ---------------------------------------------------------------- admin / moderation
-const needMod = (u) => { if (!['admin', 'mod'].includes(u.role)) throw new HttpError(403, 'Moderators only'); };
-const needAdmin = (u) => { if (u.role !== 'admin') throw new HttpError(403, 'Administrators only'); };
+// Staff ranks, highest first: owner (the ROOKERY_ADMIN_USERNAME account), co-owner, admin, mod. A co-owner can do everything an admin can plus the owner tools,
+// except the few things only the real owner may do (appoint or remove co-owners, exports, backups) and anything aimed at the owner.
+const isCoOwner = (u) => !!u && u.role === 'coowner';
+const isAdminRank = (u) => !!u && (u.role === 'admin' || u.role === 'coowner' || isOwner(u));
+const needMod = (u) => { if (!(isAdminRank(u) || u.role === 'mod')) throw new HttpError(403, 'Moderators only'); };
+const needAdmin = (u) => { if (!isAdminRank(u)) throw new HttpError(403, 'Administrators only'); };
 // ---------------------------------------------------------------- owner tools (owner only, all logged in the audit log)
-const needOwner = (u) => { if (!isOwner(u)) throw new HttpError(403, 'Owner only'); };
+const needOwner = (u) => { if (!isOwner(u) && !isCoOwner(u)) throw new HttpError(403, 'Owner only'); };
+// A co-owner cannot act on the owner or on another co-owner; only the owner can.
+const guardTarget = (user, t) => { if (!isOwner(user) && t.id !== user.id && (isOwner(t) || t.role === 'coowner')) throw new HttpError(403, 'Only the owner can do that to the owner or a co-owner'); };
+const needTrueOwner = (u) => { if (!isOwner(u)) throw new HttpError(403, 'Only the owner can do this'); };
 const liveGame = (id) => { const g = G.live.get(String(id)); if (!g || g.status !== 'active') throw new HttpError(404, 'That game is not in progress'); return g; };
 route('GET', '/api/owner/info', { auth: 'user' }, ({ user }) => {
   needOwner(user);
@@ -581,17 +589,17 @@ route('POST', '/api/owner/games/:id/result', { auth: 'user' }, ({ user, params, 
 route('POST', '/api/owner/games/:id/abort', { auth: 'user' }, ({ user, params }) => { needOwner(user); const g = liveGame(params.id); G.finish(g, '*', 'aborted'); audit(user, 'owner:abort', g.id); return { ok: true }; });
 route('POST', '/api/owner/games/abort-all', { auth: 'user' }, ({ user }) => { needOwner(user); let n = 0; for (const g of [...G.live.values()]) if (g.status === 'active') { G.finish(g, '*', 'aborted'); n++; } audit(user, 'owner:abort-all', n + ' games'); return { ok: true, aborted: n }; });
 route('POST', '/api/owner/users/:name/rating', { auth: 'user' }, ({ user, params, body }) => {
-  needOwner(user); const t = userByName(params.name); const cat = String(body.category); if (!core.ALL_CATS.includes(cat)) throw bad('Unknown category');
+  needOwner(user); const t = userByName(params.name); guardTarget(user, t); const cat = String(body.category); if (!core.ALL_CATS.includes(cat)) throw bad('Unknown category');
   const r = Math.round(Number(body.rating)); if (!Number.isFinite(r) || r < 100 || r > 3500) throw bad('Rating must be between 100 and 3500');
   core.ensureRatings(t.id); q.run('UPDATE ratings SET rating=?, updated_at=? WHERE user_id=? AND category=?', r, nowMs(), t.id, cat); audit(user, 'owner:rating', t.username, cat + ' = ' + r); return { ok: true };
 });
 route('POST', '/api/owner/users/:name/achievements', { auth: 'user' }, ({ user, params, body }) => {
-  needOwner(user); const t = userByName(params.name); let n = 0;
+  needOwner(user); const t = userByName(params.name); guardTarget(user, t); let n = 0;
   if (body.all) { for (const a of q.all('SELECT id FROM achievements')) if (core.award(t.id, a.id)) n++; } else { if (!q.get('SELECT 1 FROM achievements WHERE id=?', String(body.id))) throw bad('Unknown achievement'); if (core.award(t.id, String(body.id))) n++; }
   audit(user, 'owner:achievements', t.username, body.all ? 'all' : body.id); return { ok: true, granted: n };
 });
 route('POST', '/api/owner/users/:name/kick', { auth: 'user' }, ({ user, params }) => {
-  needOwner(user); const t = userByName(params.name); if (t.id === user.id) throw bad('Not yourself'); q.run('DELETE FROM sessions WHERE user_id=?', t.id);
+  needOwner(user); const t = userByName(params.name); guardTarget(user, t); if (t.id === user.id) throw bad('Not yourself'); q.run('DELETE FROM sessions WHERE user_id=?', t.id);
   let n = 0; for (const ws of hub.all) if (ws.user && ws.user.id === t.id) { try { ws.close(4000, 'signed out by the owner'); } catch {} n++; } audit(user, 'owner:kick', t.username); return { ok: true, connections: n };
 });
 const MODE_IDS = ['chess960', 'koth', '3check', 'anti', 'zh', 'race', 'horde', 'team'];
@@ -601,7 +609,7 @@ function modesToday(since) {
   return out;
 }
 route('POST', '/api/owner/mail-test', { auth: 'user' }, async ({ user }) => {
-  needOwner(user); const to = setting('supportEmail', 'rookerysupport@gmail.com');
+  needTrueOwner(user); const to = setting('supportEmail', 'rookerysupport@gmail.com');
   const sent = await sendMail(to, 'Rookery test email', 'This is a test email from your Rookery owner panel. If you can read it, password-reset and notification emails are being delivered.');
   audit(user, 'owner:mail-test', '', `${mailMode()} ${sent ? 'sent' : 'not sent'}`); return { mode: mailMode(), sent, to, error: sent ? '' : lastMailError };
 });
@@ -624,15 +632,15 @@ route('GET', '/api/owner/users/:name', { auth: 'user' }, ({ user, params }) => {
   needOwner(user); const t = userByName(params.name); core.ensureRatings(t.id);
   return { id: t.id, username: t.username, email: t.email, role: t.role, owner: isOwner(t), status: t.status, reason: t.status_reason, created_at: t.created_at, last_seen: t.last_seen, online: hub.isOnline(t.id), games: q.get("SELECT COUNT(*) n FROM games WHERE (white_id=? OR black_id=?) AND status='finished'", t.id, t.id).n, ratings: core.ratingsOf(t.id).map((r) => ({ category: r.category, rating: Math.round(r.rating), games: r.games })) };
 });
-route('POST', '/api/owner/users/:name/reset-ratings', { auth: 'user' }, ({ user, params }) => { needOwner(user); const t = userByName(params.name); core.ensureRatings(t.id); q.run('UPDATE ratings SET rating=1500, rd=350, updated_at=? WHERE user_id=?', nowMs(), t.id); audit(user, 'owner:reset-ratings', t.username); return { ok: true }; });
+route('POST', '/api/owner/users/:name/reset-ratings', { auth: 'user' }, ({ user, params }) => { needOwner(user); const t = userByName(params.name); guardTarget(user, t); core.ensureRatings(t.id); q.run('UPDATE ratings SET rating=1500, rd=350, updated_at=? WHERE user_id=?', nowMs(), t.id); audit(user, 'owner:reset-ratings', t.username); return { ok: true }; });
 route('POST', '/api/owner/users/:name/rename', { auth: 'user' }, ({ user, params, body }) => {
-  needOwner(user); const t = userByName(params.name); const n = S.vUsername(body.username); if (isOwner(t)) throw bad('The owner account cannot be renamed here');
+  needOwner(user); const t = userByName(params.name); guardTarget(user, t); const n = S.vUsername(body.username); if (isOwner(t)) throw bad('The owner account cannot be renamed here');
   if (q.get('SELECT 1 FROM users WHERE username=? AND id<>?', n, t.id)) throw new HttpError(409, 'That username is taken'); q.run('UPDATE users SET username=? WHERE id=?', n, t.id); audit(user, 'owner:rename', t.username, '-> ' + n); return { ok: true, username: n };
 });
 route('POST', '/api/owner/seeks/clear', { auth: 'user' }, ({ user }) => { needOwner(user); const n = G.clearSeeks(); audit(user, 'owner:clear-seeks', n + ' seeks'); return { ok: true, cleared: n }; });
 route('POST', '/api/owner/broadcast', { auth: 'user' }, ({ user, body }) => { needOwner(user); const text = vText(body.text, { min: 1, max: 200, field: 'Message' }); hub.broadcast({ t: 'announce', text }); audit(user, 'owner:broadcast', '', text); return { ok: true }; });
 route('POST', '/api/owner/refresh-all', { auth: 'user' }, ({ user }) => { needOwner(user); hub.broadcast({ t: 'announce', refresh: true, text: '' }); audit(user, 'owner:refresh-all', ''); return { ok: true, online: hub.onlineIds().length }; });
-route('POST', '/api/owner/backup-now', { auth: 'user' }, async ({ user }) => { needOwner(user); if (!backup.enabled) throw bad('Backups are not configured'); const done = await backup.snapshot(db, DB_PATH, true); return { ok: done, lastBackupAt: backup.status.lastBackupAt, error: backup.status.lastError }; });
+route('POST', '/api/owner/backup-now', { auth: 'user' }, async ({ user }) => { needTrueOwner(user); if (!backup.enabled) throw bad('Backups are not configured'); const done = await backup.snapshot(db, DB_PATH, true); return { ok: done, lastBackupAt: backup.status.lastBackupAt, error: backup.status.lastError }; });
 
 // ---- more owner tools: maintenance pause, who is online, recent sign-ups, private notes, CSV exports (all owner-only and logged)
 route('POST', '/api/owner/maintenance', { auth: 'user' }, ({ user, body }) => {
@@ -649,7 +657,7 @@ route('GET', '/api/owner/signups', { auth: 'user' }, ({ user }) => {
 });
 route('GET', '/api/owner/notes/:name', { auth: 'user' }, ({ user, params }) => { needOwner(user); const t = userByName(params.name); return { note: setting('note:' + t.id, '') }; });
 route('POST', '/api/owner/notes/:name', { auth: 'user' }, ({ user, params, body }) => {
-  needOwner(user); const t = userByName(params.name); const note = String(body.note ?? '').slice(0, 1000);
+  needOwner(user); const t = userByName(params.name); guardTarget(user, t); const note = String(body.note ?? '').slice(0, 1000);
   if (note.trim()) setSetting('note:' + t.id, note); else q.run('DELETE FROM settings WHERE key=?', 'note:' + t.id);
   audit(user, 'owner:note', t.username, note.trim() ? 'saved' : 'cleared'); return { ok: true };
 });
@@ -657,7 +665,7 @@ const csvCell = (v) => { let t = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.
 const toCsv = (cols, rows) => [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\n') + '\n';
 const iso = (t) => (t ? new Date(Number(t)).toISOString() : '');
 route('GET', '/api/owner/export/:kind', { auth: 'user' }, ({ user, params }) => {
-  needOwner(user); const kind = params.kind; let csv;
+  needTrueOwner(user); const kind = params.kind; let csv;
   if (kind === 'users') csv = toCsv(['id', 'username', 'email', 'role', 'status', 'created', 'last_seen'], q.all('SELECT id,username,email,role,status,created_at,last_seen FROM users ORDER BY id').map((u) => ({ ...u, created: iso(u.created_at), last_seen: iso(u.last_seen) })));
   else if (kind === 'audit') csv = toCsv(['when', 'actor', 'action', 'target', 'detail'], q.all('SELECT a.*, (SELECT username FROM users WHERE id=a.actor_id) actor FROM audit_log a ORDER BY id DESC LIMIT 5000').map((a) => ({ when: iso(a.ts), actor: a.actor, action: a.action, target: a.target, detail: a.detail })));
   else if (kind === 'games') csv = toCsv(['id', 'created', 'white', 'black', 'variant', 'result', 'reason', 'rated'], q.all("SELECT g.id, g.created_at, g.variant, g.result, g.reason, g.rated, g.white_name white, g.black_name black FROM games g WHERE g.status='finished' ORDER BY g.created_at DESC LIMIT 5000").map((g) => ({ ...g, created: iso(g.created_at) })));
@@ -688,14 +696,20 @@ route('GET', '/api/admin/users', { auth: 'user' }, ({ user, query }) => {
 route('POST', '/api/admin/users/:id/status', { auth: 'user' }, ({ user, params, body }) => {
   needMod(user); const t = q.get('SELECT * FROM users WHERE id=?', params.id); if (!t) throw new HttpError(404, 'User not found');
   if (isOwner(t)) throw new HttpError(403, 'The owner cannot be moderated');
-  if (t.role === 'admin' && user.role !== 'admin') throw new HttpError(403, 'Cannot moderate administrators'); if (t.id === user.id) throw bad('You cannot moderate yourself');
+  if (t.role === 'coowner' && !isOwner(user)) throw new HttpError(403, 'Only the owner can moderate a co-owner');
+  if (t.role === 'admin' && !isAdminRank(user)) throw new HttpError(403, 'Cannot moderate administrators'); if (t.id === user.id) throw bad('You cannot moderate yourself');
   const status = ['active', 'suspended', 'banned'].includes(body.status) ? body.status : null; if (!status) throw bad('Invalid status');
   const until = status === 'suspended' ? nowMs() + Math.min(365, Math.max(0.01, Number(body.days) || 1)) * 864e5 : null;
   q.run('UPDATE users SET status=?, suspended_until=?, status_reason=? WHERE id=?', status, until, vText(body.reason || '', { max: 200, field: 'Reason' }), t.id);
   if (status !== 'active') q.run('DELETE FROM sessions WHERE user_id=?', t.id);
   audit(user, 'status:' + status, t.username, body.reason); return { ok: true };
 });
-route('POST', '/api/admin/users/:id/role', { auth: 'user' }, ({ user, params, body }) => { needAdmin(user); if (!['user', 'mod', 'admin'].includes(body.role)) throw bad('Invalid role'); if (Number(params.id) === user.id) throw bad('Cannot change your own role'); if (isOwner(q.get('SELECT username FROM users WHERE id=?', params.id))) throw new HttpError(403, 'The owner\'s role cannot be changed'); q.run('UPDATE users SET role=? WHERE id=?', body.role, params.id); audit(user, 'role:' + body.role, params.id); return { ok: true }; });
+route('POST', '/api/admin/users/:id/role', { auth: 'user' }, ({ user, params, body }) => {
+  needAdmin(user); if (!['user', 'mod', 'admin', 'coowner'].includes(body.role)) throw bad('Invalid role'); if (Number(params.id) === user.id) throw bad('Cannot change your own role');
+  const t = q.get('SELECT * FROM users WHERE id=?', params.id); if (!t) throw new HttpError(404, 'No such user'); if (isOwner(t)) throw new HttpError(403, 'The owner\'s role cannot be changed');
+  if ((body.role === 'coowner' || t.role === 'coowner') && !isOwner(user)) throw new HttpError(403, 'Only the owner can appoint or remove a co-owner');
+  q.run('UPDATE users SET role=? WHERE id=?', body.role, t.id); audit(user, 'role:' + body.role, t.username); return { ok: true };
+});
 route('POST', '/api/admin/users/:id/badges', { auth: 'user' }, ({ user, params, body }) => {
   needAdmin(user); const id = Number(params.id), badge = String(body.badge || '');
   if (!BADGE_IDS.has(badge)) throw bad('Unknown badge'); const t = q.get('SELECT id, username FROM users WHERE id=?', id); if (!t) throw new HttpError(404, 'No such user');
