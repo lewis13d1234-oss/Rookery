@@ -7,7 +7,7 @@ const file = process.argv[2]; let pass = 0, fail = 0; const ok = (c, m) => { con
   await p.selectOption('.lang-sel', 'es'); await p.waitForLoadState(); await p.waitForTimeout(900);
   const nav = await p.$$eval('.main-nav a', (a) => a.map((x) => x.textContent.trim()));
   ok(nav.includes('Jugar') && nav.includes('Ajustes'), 'nav translated to Spanish: ' + nav.slice(0, 3));
-  ok((await p.textContent('h1')).includes('Ajedrez para todos'), 'home heading translated');
+  ok((await p.textContent('h1')).includes('Juega al ajedrez en línea'), 'home heading translated');
   ok(await p.evaluate(() => document.documentElement.lang) === 'es', 'html lang=es');
   await p.goto(file.startsWith('file') ? file + '#/play' : 'file://' + file + '#/play'); await p.waitForTimeout(900);
   ok((await p.textContent('body')).includes('Empezar partida'), 'play page translated');

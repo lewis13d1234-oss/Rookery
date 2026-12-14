@@ -6,7 +6,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const b = await chromium.launch(); const errs = []; const reqs = [];
   const ctx = await b.newContext({ viewport: { width: 1280, height: 850 } }); const p = await ctx.newPage(); watchErrors(p, errs, 'S');
   p.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) reqs.push(r.url()); });
-  await p.goto(FILE); await p.waitForSelector('.hero'); ok(true, 'home renders'); ok((await p.locator('.hero h1').innerText()).includes('Everything free'), 'home heading');
+  await p.goto(FILE); await p.waitForSelector('.hero2'); ok(true, 'home renders'); ok((await p.locator('.hero2 h1').innerText()).includes('Free, forever'), 'home heading');
   // play computer
   await p.goto(FILE + '#/play'); await p.waitForSelector('button:has-text("Start game")'); await p.click('button:has-text("Start game")'); await p.waitForSelector('.board .piece');
   await clickMove(p, 'e2', 'e4', 'w'); await p.waitForSelector('.moves, .move-list', { timeout: 5000 }).catch(() => {});
@@ -66,6 +66,6 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const hrefs = await p.$$eval('a[href^="#/"]', (a) => a.map((x) => x.getAttribute('href'))); const dead = hrefs.filter((h) => /login|register|tournament|club|friends|leaderboard|messages|admin|watch/.test(h)); ok(!dead.length, 'no links to server-only pages ' + dead.join());
   ok(reqs.length === 0, 'zero network requests' + (reqs.length ? ': ' + reqs.slice(0, 3).join() : ''));
   const real = errs.filter((e) => !/favicon/.test(e)); ok(!real.length, 'no console errors' + (real.length ? ': ' + real.slice(0, 3).join(' | ') : ''));
-  const ph = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await ph.goto(FILE); await ph.waitForSelector('.hero'); ok(!(await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)), 'phone: no horizontal scroll'); await ph.screenshot({ path: SH + '/static-phone.png' });
+  const ph = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await ph.goto(FILE); await ph.waitForSelector('.hero2'); ok(!(await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)), 'phone: no horizontal scroll'); await ph.screenshot({ path: SH + '/static-phone.png' });
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FATAL', e.message.split('\n').slice(0, 4).join(' | ')); process.exit(2); });

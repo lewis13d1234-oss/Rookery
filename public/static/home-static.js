@@ -8,12 +8,13 @@ const DEMO = 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5
 export default async function home(root, ctx) {
   ctx.setTitle('Free chess for everyone');
   const boardHost = h('div', { class: 'hero-board' });
-  root.append(h('section', { class: 'hero' }, h('div', null,
-    h('h1', null, 'Chess for everyone. ', h('em', null, 'Everything free.')),
-    h('p', { class: 'lead' }, 'Beat the computer at six strengths, train with puzzles, learn from 34 lessons, explore openings and analyse your own games. It all runs in your browser: no sign-up, no ads, no premium tier.'),
-    h('div', { class: 'hero-actions' }, h('a', { class: 'btn primary large', href: '#/play' }, '♞ Play the computer'), h('a', { class: 'btn large', href: '#/puzzles' }, '🧩 Solve puzzles')),
-    h('div', { class: 'promise' }, h('span', null, 'No accounts'), h('span', null, 'No ads'), h('span', null, 'Every feature unlocked'), h('span', null, 'Works offline')), streakChip()),
-    h('div', null, boardHost, h('p', { class: 'muted center small', style: { marginTop: '10px' } }, 'The Opera Game, Paris 1858 — Morphy vs. Duke of Brunswick & Count Isouard'))));
+  const big = (href, ico, t, d, primary) => h('a', { class: 'play-big' + (primary ? ' primary' : ''), href: '#' + href }, h('span', { class: 'pb-ico', 'aria-hidden': 'true' }, ico), h('span', { class: 'pb-txt' }, h('strong', null, t), h('span', null, d)));
+  root.append(h('section', { class: 'hero2' },
+    h('div', { class: 'hero2-board' }, boardHost, h('p', { class: 'muted center small', style: { marginTop: '10px' } }, 'The Opera Game, Paris 1858 \u2014 Morphy vs. Duke of Brunswick & Count Isouard')),
+    h('div', { class: 'hero2-panel' }, h('h1', null, 'Play chess online. Free, forever.'),
+      h('p', { class: 'lead' }, 'Beat the computer at six strengths, train with puzzles, learn from 34 lessons, explore openings and analyse your own games. It all runs in your browser: no sign-up, no ads, no premium tier.'),
+      big('/play', '\u265e', 'Play the computer', 'Six levels, with optional clocks', true), big('/online', '\ud83c\udf10', 'Play a friend', 'Swap two codes in any chat app'), big('/puzzles', '\ud83e\udde9', 'Solve puzzles', 'Daily puzzle, Rush and Survival'), big('/coach', '\ud83c\udf93', 'Play a coach', 'Five opponents with personality'),
+      h('div', { class: 'promise' }, h('span', null, 'No accounts'), h('span', null, 'No ads'), h('span', null, 'Every feature unlocked'), h('span', null, 'Works offline')), streakChip())));
   const g = new Chess(); const b = new Board(boardHost, { fen: g.fen(), interactive: false, set: state.prefs.pieces, coords: false }); let i = 0, timer;
   const step = () => { if (i >= DEMO.length) { timer = setTimeout(() => { g.load('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'); i = 0; b.setPosition(g.fen(), { animate: false }); timer = setTimeout(step, 1200); }, 3500); return; } const mv = g.move(DEMO[i++]); b.setPosition(g.fen(), { lastMove: [mv.from, mv.to], check: g.inCheck() ? b.kingSquare(g.turnColor()) : null }); timer = setTimeout(step, 1100); };
   timer = setTimeout(step, 1500);
