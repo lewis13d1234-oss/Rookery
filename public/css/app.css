@@ -615,3 +615,7 @@ a { font-weight: 600; }
 .coach-pick.opp .btn { width: 100%; } .coach-helper summary { cursor: pointer; } .opp-card { display: grid; gap: 10px; } .opp-card .coach-bubble.big { margin-top: 0; min-height: 3em; font-size: 1rem; padding: 12px 14px; }
 .rbadge.coowner { background: linear-gradient(135deg, #b87bff, #6a35c9); box-shadow: 0 0 12px rgba(160,100,255,.45); }
 .share-card { margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--bg2); display: grid; gap: 10px; } .share-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: .92rem/1.5 var(--font); color: var(--text); }
+.weekly { display: grid; gap: 10px; margin-top: 14px; } .weekly-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: wk; }
+.weekly-list li { counter-increment: wk; display: grid; grid-template-columns: 2em 1fr auto 3em; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; } .weekly-list li::before { content: counter(wk); color: var(--muted); font-weight: 700; }
+.weekly-list li.me { background: color-mix(in srgb, var(--accent) 20%, transparent); } .weekly-list b { text-align: right; }
+.weekly-dots { display: inline-flex; gap: 4px; } .weekly-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); } .weekly-dots i.on { background: var(--accent); }

@@ -16,6 +16,12 @@ export default async function hub(root, ctx) {
         s.byKind.length ? h('div', { class: 'row small muted', style: { marginTop: '8px' } }, s.byKind.map((k) => h('span', { class: 'chip' }, `${k.kind}: ${k.s || 0}/${k.n}`))) : null));
     } catch {}
   } else root.append(h('div', { class: 'card' }, h('a', { href: '#/register' }, 'Create a free account'), ' to track your puzzle rating and progress. You can also solve puzzles without one (unrated).'));
+  try {
+    const w = await get('/api/puzzles/weekly'); const left = Math.max(0, w.endsAt - Date.now()), dd = Math.floor(left / 864e5), hh = Math.floor((left % 864e5) / 36e5);
+    root.append(h('div', { class: 'card weekly' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h3', { style: { margin: 0 } }, '📅 This week\u2019s daily puzzle'), h('span', { class: 'muted small' }, `Resets in ${dd}d ${hh}h (Monday 00:00 UTC)`)),
+      w.top.length ? h('ol', { class: 'weekly-list' }, w.top.map((r) => h('li', { class: state.user && r.username === state.user.username ? 'me' : '' }, h('a', { href: '#/u/' + encodeURIComponent(r.username) }, r.username), h('span', { class: 'weekly-dots', 'aria-label': `${r.days} of 7 solved` }, Array.from({ length: 7 }, (_, i) => h('i', { class: i < r.days ? 'on' : '' }))), h('b', null, r.days + '/7')))) : h('p', { class: 'muted' }, 'Nobody has solved a daily puzzle this week yet. Be the first.'),
+      h('div', { class: 'row small muted' }, w.me ? `You are #${w.me.rank} with ${w.me.days}/7.` : state.user ? 'Solve today\u2019s daily puzzle to join the table.' : 'Log in and solve the daily puzzle to join the table.', h('a', { class: 'btn small primary', href: '#/puzzles/daily' }, 'Play today\u2019s puzzle'))));
+  } catch {}
   root.append(h('div', { class: 'section-title' }, h('h2', null, 'Modes')), h('div', { class: 'grid-3' }, Object.entries(MODES).map(([k, [i, t, d]]) => h('a', { class: 'card hover feature', href: '#/puzzles/' + k }, h('span', { class: 'ico' }, i), h('h3', { style: { margin: 0 } }, t), h('span', { class: 'muted' }, d)))),
     h('div', { class: 'section-title' }, h('h2', null, 'Themes')), h('div', { class: 'grid-4' }, Object.entries(THEMES).map(([k, [i, t]]) => h('a', { class: 'card hover feature', href: '#/puzzles/' + k }, h('span', { class: 'ico' }, i), h('h3', { style: { margin: 0 } }, t)))));
 }

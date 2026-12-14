@@ -328,6 +328,13 @@ route('GET', '/api/puzzles/next', { auth: false, rl: ['pznext', 200, 60_000] }, 
 });
 // The daily puzzle counts once per UTC day, whether it was solved or not.
 function dailyDoneToday(userId) { return q.get("SELECT solved FROM puzzle_attempts WHERE user_id=? AND mode='daily' AND ts>=? ORDER BY ts LIMIT 1", userId, Date.parse(new Date().toISOString().slice(0, 10))); }
+// Weekly daily-puzzle table: how many of this week's daily puzzles (Monday to Sunday, UTC) each player has solved. Ties go to whoever got there first.
+route('GET', '/api/puzzles/weekly', { auth: false }, ({ user }) => {
+  const now = new Date(), dow = (now.getUTCDay() + 6) % 7, weekStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - dow), endsAt = weekStart + 7 * 864e5;
+  const rows = q.all("SELECT u.id, u.username, COUNT(DISTINCT CAST(a.ts / 86400000 AS INTEGER)) days, MAX(a.ts) last FROM puzzle_attempts a JOIN users u ON u.id = a.user_id WHERE a.mode = 'daily' AND a.solved = 1 AND a.ts >= ? AND u.status = 'active' GROUP BY u.id ORDER BY days DESC, last ASC LIMIT 200", weekStart);
+  const me = user ? rows.findIndex((r) => r.id === user.id) : -1;
+  return { weekStart, endsAt, total: rows.length, top: rows.slice(0, 10).map((r, i) => ({ rank: i + 1, username: r.username, days: r.days })), me: me >= 0 ? { rank: me + 1, days: rows[me].days } : null };
+});
 route('GET', '/api/puzzles/daily', { auth: false }, ({ user }) => {
   const day = new Date().toISOString().slice(0, 10);
   const all = q.all("SELECT * FROM puzzles WHERE enabled=1 AND kind IN ('tactic','mate','endgame') ORDER BY id");
