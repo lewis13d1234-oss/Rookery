@@ -386,6 +386,10 @@ function finishAttempt(a, solved, out, user) {
   q.run('INSERT INTO puzzle_attempts (user_id,puzzle_id,mode,solved,rating_before,rating_after,ms,ts) VALUES (?,?,?,?,?,?,?,?)', user.id, p.id, a.mode, solved ? 1 : 0, rc?.before ?? null, rc?.after ?? null, nowMs() - a.startedAt, nowMs());
   if (rc) out.ratingChange = { before: Math.round(rc.before), after: Math.round(rc.after) };
   if (solved) core.checkPuzzleAchievements(user.id);
+  if (solved && a.mode === 'daily') { // seven different days solved in this Monday-to-Sunday week earns the Daily Devotee badge
+    const now = new Date(), weekStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7));
+    if (q.get("SELECT COUNT(DISTINCT CAST(ts / 86400000 AS INTEGER)) n FROM puzzle_attempts WHERE user_id=? AND mode='daily' AND solved=1 AND ts>=?", user.id, weekStart).n >= 7) { q.run('INSERT OR IGNORE INTO user_badges (user_id, badge, granted_by, ts) VALUES (?,?,NULL,?)', user.id, 'devotee', nowMs()); loadBadges(); out.badge = 'devotee'; }
+  }
   if (a.mode === 'streak' || a.mode === 'rated') {
     const s = solved && !a.hinted ? (streaks.get(user.id) || 0) + 1 : 0; streaks.set(user.id, s); out.streak = s;
     if (s >= 10) core.award(user.id, 'puzzle-streak-10');
