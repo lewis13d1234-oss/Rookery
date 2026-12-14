@@ -26,7 +26,7 @@ export async function mode(root, ctx) {
   const isRun = m === 'rush' || m === 'survival'; const kind = THEMES[m] ? m : 'any'; const apiMode = THEMES[m] ? 'practice' : m;
   ctx.setTitle(MODES[m]?.[1] || THEMES[m]?.[1] || 'Puzzles');
   if (!MODES[m] && !THEMES[m]) { root.append(h('div', { class: 'card center' }, h('h2', null, 'Unknown puzzle mode'), h('a', { href: '#/puzzles' }, 'Back'))); return; }
-  let rb, att = null, pz = null, run = null, over = false, busy = false, hinted = false, solvedFlag = false, dead = false, t0 = 0, timer = null, score = 0, strikes = 0, streak = 0;
+  let dayStr = '', pStart = 0, rb, att = null, pz = null, run = null, over = false, busy = false, hinted = false, solvedFlag = false, dead = false, t0 = 0, timer = null, score = 0, strikes = 0, streak = 0;
   const host = h('div'), msg = h('div', { class: 'pz-msg' }), info = h('div'), actions = h('div', { class: 'controls' }), runBox = h('div', { class: 'card runbox' });
   root.append(h('div', { class: 'game-layout' }, h('div', { class: 'board-col fill' }, host), h('div', { class: 'side-panel' }, h('div', { class: 'card' }, h('a', { href: '#/puzzles', class: 'small' }, '← Puzzles'), h('h2', { style: { margin: '6px 0' } }, (MODES[m] || ['', THEMES[m]?.[1]])[1]), msg, info), isRun ? runBox : null, h('div', { class: 'card' }, actions))));
   if (!state.user) info.append(h('div', { class: 'muted small' }, 'Playing unrated — log in to track rating and stats.'));
@@ -45,7 +45,7 @@ export async function mode(root, ctx) {
       const d = m === 'daily' ? await get('/api/puzzles/daily') : await get(`/api/puzzles/next?kind=${kind}&mode=${apiMode}${run ? '&run=' + run.run : ''}`);
       if (d.doneToday) { over = true; clear(actions); msg.textContent = ''; const left = Math.max(0, d.nextAt - Date.now()), hh = Math.floor(left / 3600000), mm = Math.floor((left % 3600000) / 60000);
         msg.append(h('div', { class: 'result-banner' }, h('h3', null, d.solvedToday ? 'Daily puzzle solved ✔' : 'Daily puzzle done'), h('div', { class: 'muted' }, `You have already played today's puzzle. A new one arrives in ${hh}h ${mm}m (00:00 UTC).`))); actions.append(h('a', { class: 'btn primary', href: '#/puzzles' }, 'Back to puzzles')); busy = false; return; }
-      pz = d.puzzle; att = d.attempt; const o = pz.turn;
+      pz = d.puzzle; att = d.attempt; dayStr = d.day || new Date().toISOString().slice(0, 10); pStart = Date.now(); host.dataset.fen = pz.fen; const o = pz.turn;
       if (!rb) rb = new RB(host, { fen: pz.fen, orientation: o, movable: o, onUserMove }); else { rb.load(pz.fen, o); rb.board.setInteractive(true, o); }
       rb.board.setInteractive(true, o); msg.textContent = ''; msg.append(h('div', { class: 'pz-turn' }, h('span', { class: 'sq-ico ' + o }), `${o === 'w' ? 'White' : 'Black'} to move — find the ${pz.mate ? 'checkmate in ' + pz.mate : 'best move'}.`));
       drawActions();
@@ -64,6 +64,13 @@ export async function mode(root, ctx) {
     } else { play('wrong'); await sleep(250); rb.undo(); await finishPuzzle(out, false); }
     busy = false; return true;
   }
+  // A short result you can paste anywhere: no spoilers (the solution is never included).
+  function shareCard(out, ok) {
+    const secs = Math.max(1, Math.round((Date.now() - pStart) / 1000)), url = location.href.split('#')[0] + '#/puzzles/daily';
+    const text = ['Rookery Daily Puzzle ' + dayStr, (ok ? '🟩 Solved' : '🟥 Missed') + (ok ? ` in ${secs}s` : '') + (hinted ? ' (with a hint)' : ''), out.streak ? '🔥 Streak ' + out.streak : null, `Puzzle rating ${out.puzzleRating}`, url].filter(Boolean).join('\n');
+    const copy = async () => { try { await navigator.clipboard.writeText(text); toast('Result copied', 'success'); } catch { const ta = h('textarea', { style: { position: 'fixed', opacity: 0 } }); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('Result copied', 'success'); } catch { toast('Could not copy: select the text instead', 'error'); } ta.remove(); } };
+    return h('div', { class: 'share-card' }, h('pre', { class: 'share-text', 'aria-label': 'Your result' }, text), h('div', { class: 'row' }, h('button', { class: 'btn small primary', onclick: copy }, 'Copy result'), navigator.share ? h('button', { class: 'btn small', onclick: () => navigator.share({ text }).catch(() => {}) }, 'Share…') : null));
+  }
   async function finishPuzzle(out, ok) {
     solvedFlag = true; clear(msg); rb.board.setInteractive(false);
     if (out.run) { score = out.run.score; strikes = out.run.strikes; run.best = out.run.best || run.best; paintRun(); }
@@ -75,6 +82,7 @@ export async function mode(root, ctx) {
     if (!ok && out.solution) { const f = out.solution.slice(0, 2), t = out.solution.slice(2, 4); rb.board.setArrows([{ from: f, to: t }]); info.append(h('div', { class: 'small' }, 'The solution started with ', h('strong', null, out.solution.slice(0, 2) + '→' + out.solution.slice(2, 4)), '.')); }
     clear(actions);
     if (isRun) { if (out.run?.over) return endRun(); await sleep(ok ? 500 : 1400); return next(); }
+    if (m === 'daily') info.append(shareCard(out, ok));
     actions.append(h('button', { class: 'btn primary', onclick: next }, 'Next puzzle →'), m !== 'daily' ? null : h('a', { class: 'btn', href: '#/puzzles' }, 'Back'));
   }
   if (isRun) {

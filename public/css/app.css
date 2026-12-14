@@ -614,3 +614,4 @@ a { font-weight: 600; }
 .coach-pick.opp { align-content: start; } .coach-pick.opp .seg { flex-wrap: nowrap; width: 100%; padding: 3px; gap: 2px; } .coach-pick.opp .seg button { flex: 1 1 0; padding: 6px 2px; font-size: .8rem; text-align: center; }
 .coach-pick.opp .btn { width: 100%; } .coach-helper summary { cursor: pointer; } .opp-card { display: grid; gap: 10px; } .opp-card .coach-bubble.big { margin-top: 0; min-height: 3em; font-size: 1rem; padding: 12px 14px; }
 .rbadge.coowner { background: linear-gradient(135deg, #b87bff, #6a35c9); box-shadow: 0 0 12px rgba(160,100,255,.45); }
+.share-card { margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--bg2); display: grid; gap: 10px; } .share-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: .92rem/1.5 var(--font); color: var(--text); }
