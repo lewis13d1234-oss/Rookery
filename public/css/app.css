@@ -619,3 +619,7 @@ a { font-weight: 600; }
 .weekly-list li { counter-increment: wk; display: grid; grid-template-columns: 2em 1fr auto 3em; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; } .weekly-list li::before { content: counter(wk); color: var(--muted); font-weight: 700; }
 .weekly-list li.me { background: color-mix(in srgb, var(--accent) 20%, transparent); } .weekly-list b { text-align: right; }
 .weekly-dots { display: inline-flex; gap: 4px; } .weekly-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); } .weekly-dots i.on { background: var(--accent); }
+.main-nav a[data-nav="/daily"] { --i: "⏳"; }
+a[data-badge]::after { content: attr(data-badge); margin-left: auto; min-width: 1.4em; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .78rem; font-weight: 800; text-align: center; }
+.daily-card { display: grid; gap: 4px; text-decoration: none; color: var(--text); } .daily-card.turn { box-shadow: 0 2px 0 rgba(0,0,0,.18), 0 0 0 2px var(--accent); } .daily-open { padding: 8px 0; border-bottom: 1px solid var(--line); } .daily-open:last-child { border-bottom: 0; }
+.setup .field { display: grid; gap: 6px; margin-bottom: 12px; }

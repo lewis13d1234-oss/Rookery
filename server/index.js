@@ -133,6 +133,8 @@ function broadcastPresence(uid, online) {
   for (const f of q.all("SELECT CASE WHEN user_id=? THEN friend_id ELSE user_id END fid FROM friends WHERE (user_id=? OR friend_id=?) AND status='accepted'", uid, uid, uid)) hub.sendUser(f.fid, { t: 'presence', userId: uid, online });
 }
 setInterval(() => { for (const ws of hub.all) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; try { ws.ping(); } catch {} } }, 25_000).unref();
+import { sweep as sweepDaily } from './daily.js';
+setInterval(() => { try { sweepDaily(); } catch (e) { console.error('daily sweep failed', e.message); } }, 60_000).unref();
 let last = Date.now(); setInterval(() => { const n = Date.now(); globalThis.__lag = Math.max(0, n - last - 500); last = n; }, 500).unref();
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename) || process.env.ROOKERY_AUTOSTART === '1') {

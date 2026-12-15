@@ -9,14 +9,14 @@ for (const m of ['append', 'prepend']) { const orig = Element.prototype[m]; Elem
 
 const ROUTES = [
   ['/', 'home'], ['/play', 'play'], ['/watch', 'play', 'watch'], ['/play/computer', 'computer'], ['/play/local', 'local'], ['/team', 'team'], ['/team/:id', 'team'], ['/game/:id', 'game'], ['/join/:code', 'game', 'join'],
-  ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/coach', 'coach'], ['/variants', 'variants'], ['/endgames', 'endgames'], ['/vision', 'vision'], ['/mods', 'mods'], ['/badges', 'badges'], ['/train', 'train'], ['/train/:eco', 'train', 'line'], ['/endgames/:id', 'endgames', 'drill'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
+  ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/daily', 'daily'], ['/daily/:id', 'daily', 'game'], ['/coach', 'coach'], ['/variants', 'variants'], ['/endgames', 'endgames'], ['/vision', 'vision'], ['/mods', 'mods'], ['/badges', 'badges'], ['/train', 'train'], ['/train/:eco', 'train', 'line'], ['/endgames/:id', 'endgames', 'drill'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
   ['/analysis', 'analysis'], ['/editor', 'editor'], ['/support', 'support'], ['/about', 'about'], ['/botmatch', 'botmatch'], ['/analysis/:id', 'analysis'], ['/u/:name', 'profile'], ['/leaderboard', 'leaderboard'],
   ['/friends', 'social', 'friends'], ['/messages', 'social', 'messages'], ['/messages/:name', 'social', 'messages'],
   ['/clubs', 'clubs'], ['/clubs/:id', 'clubs', 'club'], ['/tournaments', 'tournaments'], ['/tournaments/new', 'tournaments', 'create'], ['/tournaments/:id', 'tournaments', 'detail'],
   ['/settings', 'settings'], ['/login', 'auth', 'login'], ['/register', 'auth', 'register'], ['/forgot', 'auth', 'forgot'], ['/reset/:token', 'auth', 'reset'], ['/admin', 'admin'],
 ].map(([p, mod, fn]) => { const keys = []; const re = new RegExp('^' + p.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$'); return { re, keys, mod, fn }; });
 
-const NAV = [['/play', 'Play'], ['/puzzles', 'Puzzles'], ['/learn', 'Learn'], ['/coach', 'Coach'], ['/openings', 'Openings'], ['/analysis', 'Analysis'], ['/tournaments', 'Tournaments'], ['/leaderboard', 'Leaderboards'], ['/clubs', 'Clubs']];
+const NAV = [['/play', 'Play'], ['/puzzles', 'Puzzles'], ['/daily', 'Daily'], ['/learn', 'Learn'], ['/coach', 'Coach'], ['/openings', 'Openings'], ['/analysis', 'Analysis'], ['/tournaments', 'Tournaments'], ['/leaderboard', 'Leaderboards'], ['/clubs', 'Clubs']];
 let cleanup = null, view, headerEl, navToken = 0;
 
 export function navigate(path, replace = false) { const target = '#' + path; if (location.hash === target) return route(); if (replace) location.replace(target); else location.hash = path; }
@@ -81,6 +81,9 @@ function buildHeader() {
   };
   renderUser(); on('user', renderUser); document.addEventListener('click', () => $('#user-menu')?.classList.remove('open'));
   const links = h('nav', { class: 'main-nav', 'aria-label': 'Main' }, NAV.map(([p, l]) => h('a', { href: '#' + p, dataset: { nav: p } }, l)));
+  // a small number on the Daily link shows how many daily games are waiting for your move
+  const dailyBadge = async () => { if (!state.user) return; try { const { n } = await get('/api/daily/turns'); document.querySelectorAll('[data-nav="/daily"]').forEach((a) => { if (n) a.setAttribute('data-badge', n > 9 ? '9+' : n); else a.removeAttribute('data-badge'); }); } catch { /* offline */ } };
+  setTimeout(dailyBadge, 600); setInterval(dailyBadge, 90000); window.addEventListener('hashchange', () => setTimeout(dailyBadge, 400));
   return h('header', { class: 'topbar' }, h('div', { class: 'topbar-in' },
     h('button', { class: 'icon-btn burger', 'aria-label': 'Menu', onclick: () => document.body.classList.toggle('menu-open') }, '☰'),
     h('a', { class: 'brand', href: '#/' }, h('img', { src: '/img/logo.svg', alt: '', width: 32, height: 32 }), h('span', null, 'Rookery')),

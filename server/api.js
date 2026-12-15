@@ -8,6 +8,7 @@ import * as core from './core.js';
 import * as hub from './hub.js';
 import * as backup from './backup.js';
 import * as TEAM from './team.js';
+import * as DAILY from './daily.js';
 import { BADGE_IDS, sortBadges } from '../shared/badges.js';
 import { smtpConfigured, sendSmtp, brevoConfigured, sendBrevo, scriptConfigured, sendScript } from './mail.js';
 import * as G from './games.js';
@@ -328,6 +329,17 @@ route('GET', '/api/puzzles/next', { auth: false, rl: ['pznext', 200, 60_000] }, 
 });
 // The daily puzzle counts once per UTC day, whether it was solved or not.
 function dailyDoneToday(userId) { return q.get("SELECT solved FROM puzzle_attempts WHERE user_id=? AND mode='daily' AND ts>=? ORDER BY ts LIMIT 1", userId, Date.parse(new Date().toISOString().slice(0, 10))); }
+// --- Daily games (correspondence): 1 to 14 days per move, kept on the server
+route('GET', '/api/daily', { auth: 'user' }, ({ user }) => DAILY.lobby(user));
+route('GET', '/api/daily/turns', { auth: 'user' }, ({ user }) => DAILY.turns(user));
+route('POST', '/api/daily/challenge', { auth: 'user', rl: ['dchal', 20, 60_000] }, ({ user, body }) => DAILY.create(user, body));
+route('POST', '/api/daily/:id/accept', { auth: 'user' }, ({ user, params }) => DAILY.accept(user, params.id));
+route('POST', '/api/daily/:id/cancel', { auth: 'user' }, ({ user, params }) => DAILY.cancel(user, params.id));
+route('POST', '/api/daily/:id/decline', { auth: 'user' }, ({ user, params }) => DAILY.decline(user, params.id));
+route('GET', '/api/daily/:id', { auth: false }, ({ user, params }) => DAILY.view(user, params.id));
+route('POST', '/api/daily/:id/move', { auth: 'user', rl: ['dmove', 120, 60_000] }, ({ user, params, body }) => DAILY.move(user, params.id, body.uci));
+route('POST', '/api/daily/:id/resign', { auth: 'user' }, ({ user, params }) => DAILY.resign(user, params.id));
+route('POST', '/api/daily/:id/draw', { auth: 'user' }, ({ user, params, body }) => DAILY.draw(user, params.id, body.action));
 // Weekly daily-puzzle table: how many of this week's daily puzzles (Monday to Sunday, UTC) each player has solved. Ties go to whoever got there first.
 route('GET', '/api/puzzles/weekly', { auth: false }, ({ user }) => {
   const now = new Date(), dow = (now.getUTCDay() + 6) % 7, weekStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - dow), endsAt = weekStart + 7 * 864e5;
