@@ -7,7 +7,7 @@ import { soundForMove, play } from '../sound.js';
 import { shown } from '../hidden-pages.js';
 import { celebrate } from '../confetti.js';
 import { yourMove, clearMoveAlert } from '../move-alert.js';
-import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from '../game-ui.js';
+import { moveList, captured, resultText, clockEl, paintClock, playerStrip, showOpening } from '../game-ui.js';
 
 export default async function game(root, ctx) {
   const id = ctx.params.id; ctx.wide();
@@ -59,6 +59,7 @@ export default async function game(root, ctx) {
     board.o.canPremove = !!G && G.status === 'active' && !spectating && !!mine() && viewPly == null && chess.turnColor() !== mine() && state.prefs.premove !== false;
     if (!board.o.canPremove && chess.turnColor() !== mine()) board.clearPremove();
     moveList(movesEl, hist, viewPly ?? hist.length, goto, G.startFen.split(' ')[1], parseInt(G.startFen.split(' ')[5]) || 1);
+    showOpening(movesEl, hist.slice(0, viewPly ?? hist.length), (!chess.variant || chess.variant === 'standard') && G.startFen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w'));
     const cap = captured(fen); const o = mine() === 'b' ? 'b' : 'w';
     const mkCap = (c) => cap[c] + (((c === 'w' ? cap.diff : -cap.diff) > 0) ? ` +${Math.abs(cap.diff)}` : '');
     botStrip.caps.textContent = mkCap(o); topStrip.caps.textContent = mkCap(o === 'w' ? 'b' : 'w');

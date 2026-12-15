@@ -13,7 +13,7 @@ import { makeCoach, COACHES, coachPref, setCoachPref } from '../coach.js';
 import { persona, quip, saying } from '../personas.js';
 import { oppOf, oppLine } from '../coach-opp.js';
 import { engineMove, antiMove, genMove, analyse, cancelEngine, coachScores, LEVELS } from '../engine-client.js';
-import { moveList, captured, resultText, clockEl, paintClock, playerStrip } from '../game-ui.js';
+import { moveList, captured, resultText, clockEl, paintClock, playerStrip, showOpening } from '../game-ui.js';
 
 const TCS = [['No clock', 0, 0], ['1+0', 60, 0], ['3+2', 180, 2], ['5+0', 300, 0], ['10+0', 600, 0], ['15+10', 900, 10]];
 export default async function computer(root, ctx) {
@@ -75,7 +75,7 @@ function playGame(root, ctx, o) {
     const g = new Chess(fen, chess.variant); board.setPosition(fen, { lastMove: li >= 0 ? [uci[li].slice(0, 2), uci[li].slice(2, 4)] : null, check: g.inCheck() ? board.kingSquare(g.turnColor()) : null, animate });
     board.setInteractive(!over && !thinking && viewPly == null && chess.turnColor() === o.human, o.human);
     board.o.canPremove = !over && viewPly == null && chess.turnColor() !== o.human && state.prefs.premove !== false; if (!board.o.canPremove && chess.turnColor() !== o.human) board.clearPremove();
-    moveList(movesEl, hist, viewPly ?? hist.length, goto); coach?.decorate(movesEl);
+    moveList(movesEl, hist, viewPly ?? hist.length, goto); showOpening(movesEl, hist.slice(0, viewPly ?? hist.length), !chess.variant || chess.variant === 'standard'); coach?.decorate(movesEl);
     const cap = captured(fen); const hm = o.human, cm = cpuColor;
     meStrip.caps.textContent = cap[hm] + ((hm === 'w' ? cap.diff : -cap.diff) > 0 ? ' +' + Math.abs(cap.diff) : ''); cpuStrip.caps.textContent = cap[cm] + ((cm === 'w' ? cap.diff : -cap.diff) > 0 ? ' +' + Math.abs(cap.diff) : '');
     if (chess.variant === 'koth') varNote.textContent = 'Win by marching your king to d4, e4, d5 or e5.'; else if (chess.variant === '3check') varNote.textContent = `Checks given: You ${chess.checks[o.human === 'w' ? 0 : 1]}/3 · Computer ${chess.checks[o.human === 'w' ? 1 : 0]}/3`;

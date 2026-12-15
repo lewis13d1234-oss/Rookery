@@ -1,5 +1,6 @@
 // Shared bits for game-like pages: move list, captured pieces, result text, clocks.
 import { h, clear, fmtClock } from './util.js';
+import { classify } from '/shared/openings.js';
 const GL = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' }; const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 
 export function moveList(el, sans, cur, onSelect, startTurn = 'w', startNum = 1) {
@@ -38,3 +39,10 @@ export function resultText(result, reason, myColor) {
 export function clockEl() { return h('div', { class: 'clock', 'aria-live': 'off' }, '0:00'); }
 export function paintClock(el, ms, active) { el.textContent = fmtClock(ms); el.classList.toggle('active', !!active); el.classList.toggle('low', ms < 20000 && ms > 0 && active); }
 export function playerStrip(avatarEl, nameEl, ratingText, clock) { const caps = h('div', { class: 'caps' }); const strip = h('div', { class: 'player-strip' }, avatarEl, h('div', null, h('div', null, nameEl, ' ', h('span', { class: 'prating' }, ratingText)), caps), clock); strip.caps = caps; return strip; }
+
+/** Shows the name of the opening reached so far (ECO code and name) just above the move list. Only for standard chess from the normal start. */
+export function showOpening(movesEl, sans, standard = true) {
+  let el = movesEl.previousElementSibling; if (!el || !el.classList.contains('opening-name')) { el = h('div', { class: 'opening-name' }); movesEl.before(el); }
+  const o = standard && sans.length ? classify(sans) : null; el.hidden = !o; if (!o) { el.textContent = ''; return; }
+  el.textContent = ''; el.append(h('span', { class: 'eco' }, o.eco || ''), ' ', o.name); el.title = 'Opening';
+}
