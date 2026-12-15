@@ -62,6 +62,7 @@ export const BADGES = [
   { id: 'modmaster', icon: '\ud83e\uddd9', name: 'Mod Master', tone: 'purple', desc: 'Invents pieces so strange the computer needs a minute.' },
   { id: 'ruleseer', icon: '\ud83d\udcdc', name: 'Rule Weaver', tone: 'teal', desc: 'Writes clever move rules and shares them with others.' },
   { id: 'devotee', icon: '\ud83d\udcc5', name: 'Daily Devotee', tone: 'green', desc: 'Solved all seven daily puzzles in one week. Earned automatically.' },
+  { id: 'correspondent', icon: '\u2709\ufe0f', name: 'Correspondent', tone: 'blue', desc: 'Played a Daily game of ten moves or more through to the end. Earned automatically.' },
   { id: 'weekchamp', icon: '\ud83c\udfc6', name: 'Weekly Champion', tone: 'gold', desc: 'Topped the weekly daily-puzzle table.' },
   { id: 'catwhisper', icon: '\ud83d\udc08', name: 'Cat Whisperer', tone: 'orange', desc: 'Can tell a queen\'s meow from a pawn\'s.' },
   { id: 'friend', icon: '⭐', name: 'Friend of Rookery', tone: 'blue', desc: 'A big thank-you for supporting Rookery.' },
@@ -81,7 +82,7 @@ export const BADGE_GROUPS = [
   { id: 'creative', name: 'Creative', icon: '\ud83c\udfa8', desc: 'Ideas, art, words and design.', ids: ['ideas', 'designer', 'writer', 'creator', 'streamer', 'stylist', 'tastemaker', 'brandeye', 'tidy', 'snapshot', 'piecesmith', 'modmaster', 'ruleseer'] },
   { id: 'skill', name: 'Skill and play', icon: '\u265a', desc: 'Strong, steady or stylish chess.', ids: ['champion', 'puzzler', 'analyst', 'veteran', 'streak', 'gambit', 'sparring', 'eagleeye', 'cornerking'] },
   { id: 'modes', name: 'Game modes', icon: '\ud83c\udfb2', desc: 'Trying every way to play.', ids: ['variants', 'chess960', 'dropper', 'racer', 'swarm', 'guide', 'allrounder', 'explorer', 'trailblazer', 'variantnerd'] },
-  { id: 'learning', name: 'Learning', icon: '\ud83d\udcda', desc: 'Practice, openings and endgames.', ids: ['devotee', 'weekchamp', 'bookworm', 'theorist', 'endgamer', 'gymregular', 'visionary', 'quickfinger'] },
+  { id: 'learning', name: 'Learning', icon: '\ud83d\udcda', desc: 'Practice, openings and endgames.', ids: ['correspondent', 'devotee', 'weekchamp', 'bookworm', 'theorist', 'endgamer', 'gymregular', 'visionary', 'quickfinger'] },
   { id: 'fun', name: 'Just for fun', icon: '\ud83c\udf89', desc: 'Memes, cats and good vibes.', ids: ['meme', 'catperson', 'catwhisper', 'confettikid', 'nightowl', 'blindfolder'] },
 ];
 /** Groups with their badge objects, in order. Badges missing from every group land in a final "More" group. */

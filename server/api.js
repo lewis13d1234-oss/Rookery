@@ -28,6 +28,7 @@ export const isOwner = (u) => { const o = (process.env.ROOKERY_ADMIN_USERNAME ||
 // Community badges (thank-you badges, not staff roles) are kept in memory: the table is tiny and every user listing shows them.
 let badgeMap = null; // loaded on first use (the migration that creates the table runs after this module is imported)
 const loadBadges = () => { const m = new Map(); for (const r of q.all('SELECT user_id, badge FROM user_badges')) (m.get(r.user_id) || m.set(r.user_id, []).get(r.user_id)).push(r.badge); for (const [k, v] of m) m.set(k, sortBadges(v)); badgeMap = m; };
+DAILY.onBadges(() => loadBadges());
 export const badgesOf = (id) => { if (!badgeMap) loadBadges(); return badgeMap.get(id) || []; };
 const pub = (u) => ({ id: u.id, username: u.username, avatar: avatarUrl(u), country: u.country, online: hub.isOnline(u.id), role: u.role, owner: isOwner(u), coowner: u.role === 'coowner', badges: badgesOf(u.id) });
 const nowMs = () => Date.now();

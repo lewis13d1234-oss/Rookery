@@ -13,9 +13,13 @@ const pubGame = (g, uid) => {
   return { id: g.id, status: g.status, days: g.days, white: g.white_name, black: g.black_name, you: col, turn, yourTurn: g.status === 'active' && col === turn, plies: mv.length, deadline: g.status === 'active' ? g.turn_ts + g.days * DAY : null,
     result: g.result, reason: g.reason, drawOffer: g.draw_offer == null ? null : (g.draw_offer === g.white_id ? 'w' : 'b'), finishedAt: g.finished_at, createdAt: g.created_at };
 };
+let badgesChanged = () => {};
+export const onBadges = (fn) => { badgesChanged = fn; };
 function finish(g, result, reason) {
   q.run("UPDATE daily_games SET status='finished', result=?, reason=?, draw_offer=NULL, finished_at=? WHERE id=?", result, reason, now(), g.id);
   for (const id of [g.white_id, g.black_id]) if (id) hub.sendUser(id, { t: 'daily', id: g.id, over: true });
+  // Seeing a real game through to the end (at least 10 plies, not a walk-over) earns Correspondent.
+  if (reason !== 'timeout' && movesOf(g).length >= 10) { for (const id of [g.white_id, g.black_id]) if (id) q.run('INSERT OR IGNORE INTO user_badges (user_id, badge, granted_by, ts) VALUES (?,?,NULL,?)', id, 'correspondent', now()); badgesChanged(); }
 }
 /** Ends games whose player to move ran out of time. Called on a timer and before reads, so a stale game is never shown as live. */
 export function sweep() {

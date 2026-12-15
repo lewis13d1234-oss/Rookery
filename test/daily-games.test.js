@@ -44,6 +44,10 @@ try {
   const db = new DatabaseSync(DB); db.prepare('UPDATE daily_games SET turn_ts = ? WHERE id = ?').run(Date.now() - 2 * 864e5, g5); db.close();
   r = await A.api('GET', `/api/daily/${g5}`); ok(r.j.game.status === 'finished' && r.j.game.result === '0-1' && r.j.game.reason === 'timeout', 'the player to move loses when their days run out');
   r = await A.api('GET', '/api/daily'); ok(r.j.finished.length >= 3 && Array.isArray(r.j.active), 'finished games are listed');
+  // a ten-ply game seen through earns the Correspondent badge
+  r = await A.api('POST', '/api/daily/challenge', { days: 1, opponent: 'dg_ben', color: 'w' }); const g6 = r.j.id; await B.api('POST', `/api/daily/${g6}/accept`);
+  for (const [i, m] of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5', 'c2c3', 'd7d6'].entries()) await (i % 2 ? B : A).api('POST', `/api/daily/${g6}/move`, { uci: m });
+  await A.api('POST', `/api/daily/${g6}/resign`); r = await A.api('GET', '/api/users/dg_ann'); ok(JSON.stringify(r.j).includes('correspondent'), 'finishing a ten-move Daily game earns Correspondent');
 } catch (e) { failed++; console.log('FAIL (exception)', e.message); }
 srv.kill(); for (const f of [DB, DB + '-wal', DB + '-shm']) try { fs.unlinkSync(f); } catch {}
 console.log(`daily games: ${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
