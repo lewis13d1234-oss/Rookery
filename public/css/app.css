@@ -634,3 +634,10 @@ a[data-badge]::after { content: attr(data-badge); margin-left: auto; min-width: 
   .seg:has(button:nth-child(5)) button { text-align: left; overflow-wrap: anywhere; }
   .hero2 > .hero2-panel { order: -1; }
 }
+
+/* iPad and other tablets: keep the side panel (clocks, hint, resign) beside the board instead of far below it */
+@media (min-width: 700px) and (max-width: 1020px) {
+  .game-layout { grid-template-columns: minmax(0, 1fr) 270px; max-width: none; gap: 16px; }
+  .game-layout .board-col { width: 100%; max-width: calc(100vh - 170px); }
+}
+@media (max-width: 900px) { .hero2 > .hero2-panel { order: -1; } }
