@@ -623,3 +623,14 @@ a { font-weight: 600; }
 a[data-badge]::after { content: attr(data-badge); margin-left: auto; min-width: 1.4em; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .78rem; font-weight: 800; text-align: center; }
 .daily-card { display: grid; gap: 4px; text-decoration: none; color: var(--text); } .daily-card.turn { box-shadow: 0 2px 0 rgba(0,0,0,.18), 0 0 0 2px var(--accent); } .daily-open { padding: 8px 0; border-bottom: 1px solid var(--line); } .daily-open:last-child { border-bottom: 0; }
 .setup .field { display: grid; gap: 6px; margin-bottom: 12px; }
+
+/* Overflow fixes: let grid and flex children shrink instead of pushing the page wider */
+.ed-side, .ed-layout > *, .mm-work > *, .mm-edit-col > * { min-width: 0; }
+.ed-side .row { flex-wrap: wrap; }
+@media (max-width: 900px) { .mm-work, .mm-edit-col, .mm-play, .mm-gwrap { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1200px) { .ed-layout { grid-template-columns: minmax(0, 1fr); } .ed-board { max-width: 560px; } }
+@media (max-width: 600px) {
+  .seg:has(button:nth-child(5)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
+  .seg:has(button:nth-child(5)) button { text-align: left; overflow-wrap: anywhere; }
+  .hero2 > .hero2-panel { order: -1; }
+}
