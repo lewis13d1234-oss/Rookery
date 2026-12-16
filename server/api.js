@@ -515,6 +515,71 @@ route('POST', '/api/messages', { auth: 'user', rl: ['dm', 40, 60_000] }, ({ user
   hub.sendUser(o.id, { t: 'dm', from: user.username, body: text, ts: nowMs(), id });
   return { id };
 });
+// ---- group chats (up to 20 people, owner adds and removes, anyone can leave)
+const GROUP_MAX = 20, GROUPS_PER_USER = 20;
+const gMember = (gid, uid) => q.get('SELECT * FROM chat_group_members WHERE group_id=? AND user_id=?', gid, uid);
+const gOf = (user, id) => { const g = q.get('SELECT * FROM chat_groups WHERE id=?', Number(id)); if (!g || !gMember(g.id, user.id)) throw new HttpError(404, 'Group not found'); return g; };
+const gMembers = (gid) => q.all('SELECT u.*, m.joined_at FROM chat_group_members m JOIN users u ON u.id=m.user_id WHERE m.group_id=? ORDER BY m.joined_at, u.id', gid);
+const gNotify = (gid, msg, exceptId) => { for (const m of q.all('SELECT user_id FROM chat_group_members WHERE group_id=?', gid)) if (m.user_id !== exceptId) hub.sendUser(m.user_id, msg); };
+const gName = (v) => S.cleanChat(vText(v, { min: 1, max: 40, field: 'Group name' }));
+function gAdd(user, g, name) {
+  const o = userByName(name); if (gMember(g.id, o.id)) return null;
+  if (o.status !== 'active') throw bad(o.username + ' cannot join groups right now');
+  if (blockedEither(user.id, o.id)) throw new HttpError(403, 'You cannot add ' + o.username);
+  if (q.get('SELECT COUNT(*) n FROM chat_group_members WHERE group_id=?', g.id).n >= GROUP_MAX) throw bad('A group holds up to ' + GROUP_MAX + ' people');
+  if (q.get('SELECT COUNT(*) n FROM chat_group_members WHERE user_id=?', o.id).n >= GROUPS_PER_USER) throw bad(o.username + ' is in too many groups');
+  const last = q.get('SELECT COALESCE(MAX(id),0) m FROM chat_group_messages WHERE group_id=?', g.id).m;
+  q.run('INSERT INTO chat_group_members (group_id,user_id,joined_at,last_read) VALUES (?,?,?,?)', g.id, o.id, nowMs(), last); return o;
+}
+function gSystem(gid, text) { const ts = nowMs(); const id = Number(q.run('INSERT INTO chat_group_messages (group_id,from_id,body,ts) VALUES (?,NULL,?,?)', gid, text, ts).lastInsertRowid); gNotify(gid, { t: 'gm', group: gid, from: null, body: text, ts, id }); }
+route('GET', '/api/groups', { auth: 'user' }, ({ user }) => {
+  const rows = q.all('SELECT g.*, m.last_read, (SELECT COUNT(*) FROM chat_group_members WHERE group_id=g.id) members FROM chat_groups g JOIN chat_group_members m ON m.group_id=g.id WHERE m.user_id=?', user.id);
+  const out = rows.map((g) => { const last = q.get('SELECT x.body, x.ts, u.username FROM chat_group_messages x LEFT JOIN users u ON u.id=x.from_id WHERE x.group_id=? ORDER BY x.id DESC LIMIT 1', g.id); const unread = q.get('SELECT COUNT(*) n FROM chat_group_messages WHERE group_id=? AND id>? AND (from_id IS NULL OR from_id<>?)', g.id, g.last_read, user.id).n; return { id: g.id, name: g.name, members: g.members, last: last?.body || '', lastFrom: last?.username || null, ts: last?.ts || g.created_at, unread }; });
+  return { groups: out.sort((a, b) => b.ts - a.ts) };
+});
+route('POST', '/api/groups', { auth: 'user', rl: ['gcreate', 10, 3600_000] }, ({ user, body }) => {
+  active(user); const name = gName(body.name);
+  if (q.get('SELECT COUNT(*) n FROM chat_group_members WHERE user_id=?', user.id).n >= GROUPS_PER_USER) throw bad('You are in too many groups');
+  const names = [...new Set((Array.isArray(body.members) ? body.members : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, GROUP_MAX);
+  const id = Number(q.run('INSERT INTO chat_groups (name,owner_id,created_at) VALUES (?,?,?)', name, user.id, nowMs()).lastInsertRowid);
+  q.run('INSERT INTO chat_group_members (group_id,user_id,joined_at,last_read) VALUES (?,?,?,0)', id, user.id, nowMs());
+  const g = q.get('SELECT * FROM chat_groups WHERE id=?', id); const added = [];
+  try { for (const n of names) { if (n.toLowerCase() === user.username.toLowerCase()) continue; const o = gAdd(user, g, n); if (o) added.push(o); } } catch (e) { q.run('DELETE FROM chat_groups WHERE id=?', id); throw e; }
+  for (const o of added) hub.sendUser(o.id, { t: 'gm', group: id, from: null, body: user.username + ' added you to ' + name, ts: nowMs(), id: 0 });
+  return { id };
+});
+route('GET', '/api/groups/:id', { auth: 'user' }, ({ user, params }) => {
+  const g = gOf(user, params.id); const rows = q.all('SELECT x.id, x.from_id, x.body, x.ts, u.username FROM chat_group_messages x LEFT JOIN users u ON u.id=x.from_id WHERE x.group_id=? AND x.ts >= ? ORDER BY x.id DESC LIMIT 100', g.id, gMember(g.id, user.id).joined_at).reverse();
+  const maxId = rows.length ? rows[rows.length - 1].id : 0; q.run('UPDATE chat_group_members SET last_read=MAX(last_read,?) WHERE group_id=? AND user_id=?', maxId, g.id, user.id);
+  return { group: { id: g.id, name: g.name, owner: g.owner_id === user.id, max: GROUP_MAX }, members: gMembers(g.id).map((u) => ({ ...pub(u), isOwner: u.id === g.owner_id })), messages: rows.map((m) => ({ id: m.id, mine: m.from_id === user.id, system: m.from_id == null, from: m.username, body: m.body, ts: m.ts })) };
+});
+route('POST', '/api/groups/:id/messages', { auth: 'user', rl: ['gmsg', 60, 60_000] }, ({ user, params, body }) => {
+  active(user); const g = gOf(user, params.id); const text = S.cleanChat(vText(body.body, { min: 1, max: 500, field: 'Message' }));
+  const ok = S.chatAllowed(user.id, text); if (!ok.ok) throw new HttpError(429, ok.reason);
+  const ts = nowMs(); const id = Number(q.run('INSERT INTO chat_group_messages (group_id,from_id,body,ts) VALUES (?,?,?,?)', g.id, user.id, text, ts).lastInsertRowid);
+  q.run('UPDATE chat_group_members SET last_read=? WHERE group_id=? AND user_id=?', id, g.id, user.id);
+  gNotify(g.id, { t: 'gm', group: g.id, name: g.name, from: user.username, body: text, ts, id }, user.id); return { id };
+});
+route('POST', '/api/groups/:id/members', { auth: 'user', rl: ['gadd', 30, 3600_000] }, ({ user, params, body }) => {
+  active(user); const g = gOf(user, params.id); if (g.owner_id !== user.id) throw new HttpError(403, 'Only the group owner can add people');
+  const o = gAdd(user, g, body.username); if (!o) throw bad('Already in the group'); gSystem(g.id, user.username + ' added ' + o.username); return { ok: true };
+});
+route('POST', '/api/groups/:id/kick', { auth: 'user' }, ({ user, params, body }) => {
+  const g = gOf(user, params.id); if (g.owner_id !== user.id) throw new HttpError(403, 'Only the group owner can remove people');
+  const o = userByName(body.username); if (o.id === user.id) throw bad('Use Leave to leave the group'); if (!gMember(g.id, o.id)) throw bad('Not in the group');
+  q.run('DELETE FROM chat_group_members WHERE group_id=? AND user_id=?', g.id, o.id); hub.sendUser(o.id, { t: 'gm', group: g.id, from: null, body: 'You were removed from ' + g.name, ts: nowMs(), id: 0, removed: true }); gSystem(g.id, user.username + ' removed ' + o.username); return { ok: true };
+});
+route('POST', '/api/groups/:id/rename', { auth: 'user' }, ({ user, params, body }) => {
+  const g = gOf(user, params.id); if (g.owner_id !== user.id) throw new HttpError(403, 'Only the group owner can rename it');
+  const name = gName(body.name); q.run('UPDATE chat_groups SET name=? WHERE id=?', name, g.id); gSystem(g.id, user.username + ' renamed the group to ' + name); return { ok: true };
+});
+route('POST', '/api/groups/:id/leave', { auth: 'user' }, ({ user, params }) => {
+  const g = gOf(user, params.id); q.run('DELETE FROM chat_group_members WHERE group_id=? AND user_id=?', g.id, user.id);
+  const next = q.get('SELECT user_id FROM chat_group_members WHERE group_id=? ORDER BY joined_at, user_id LIMIT 1', g.id);
+  if (!next) q.run('DELETE FROM chat_groups WHERE id=?', g.id);
+  else { if (g.owner_id === user.id) { q.run('UPDATE chat_groups SET owner_id=? WHERE id=?', next.user_id, g.id); } gSystem(g.id, user.username + ' left'); }
+  return { ok: true };
+});
 route('POST', '/api/reports', { auth: 'user', rl: ['report', 10, 3600_000] }, ({ user, body }) => {
   const o = userByName(body.username); if (o.id === user.id) throw bad('You cannot report yourself');
   const reason = ['cheating', 'abuse', 'spam', 'inappropriate-name', 'other'].includes(body.reason) ? body.reason : 'other';

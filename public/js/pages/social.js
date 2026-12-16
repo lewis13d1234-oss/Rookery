@@ -24,18 +24,52 @@ export async function friends(root, ctx) {
 export async function messages(root, ctx) {
   if (!ctx.requireLogin()) return;
   ctx.setTitle('Messages');
-  let active = ctx.params.name || null;
+  let active = ctx.params.name || null, activeG = ctx.params.gid ? Number(ctx.params.gid) : null, creating = false;
   const list = h('div', { class: 'thread-list' }), pane = h('div', { class: 'chat-pane' });
-  const layout = h('div', { class: 'messages-layout' + (active ? ' open' : '') }, h('aside', { class: 'card flush' }, list), pane);
+  const layout = h('div', { class: 'messages-layout' + (active || activeG || creating ? ' open' : '') }, h('aside', { class: 'card flush' }, list), pane);
   async function loadThreads() {
-    let r; try { r = await get('/api/messages/threads'); } catch { return; }
+    let r, gr; try { [r, gr] = await Promise.all([get('/api/messages/threads'), get('/api/groups')]); } catch { return; }
     clear(list);
+    list.append(h('div', { class: 'thread-tools' }, h('button', { class: 'btn small', onclick: () => { creating = true; activeG = null; active = null; location.hash = '#/messages'; layout.classList.add('open'); openPane(); } }, '＋ New group')));
+    if (gr.groups.length) list.append(h('div', { class: 'thread-head muted small' }, 'Groups'));
+    for (const g of gr.groups) list.append(h('a', { class: 'thread group' + (g.id === activeG ? ' active' : ''), href: '#/messages/group/' + g.id }, h('span', { class: 'gav', 'aria-hidden': 'true' }, '👥'), h('div', { class: 'grow' }, h('strong', null, g.name), h('div', { class: 'muted small ellip' }, g.last ? (g.lastFrom ? g.lastFrom + ': ' : '') + g.last : g.members + ' members')), g.unread ? h('span', { class: 'badge-n' }, g.unread) : null));
     const th = r.threads.slice(); if (active && !th.some((t) => t.user.username === active)) th.unshift({ user: { username: active }, last: 'New conversation', ts: Date.now(), unread: 0 });
-    if (!th.length) list.append(h('p', { class: 'muted pad' }, 'No conversations yet. Open a friend or player profile and press Message.'));
+    if (th.length) list.append(h('div', { class: 'thread-head muted small' }, 'Direct messages'));
+    if (!th.length && !gr.groups.length) list.append(h('p', { class: 'muted pad' }, 'No conversations yet. Open a friend or player profile and press Message, or start a group.'));
     for (const t of th) list.append(h('a', { class: 'thread' + (t.user.username === active ? ' active' : ''), href: '#/messages/' + encodeURIComponent(t.user.username) }, avatar(t.user, 36), h('div', { class: 'grow' }, h('strong', null, t.user.username), h('div', { class: 'muted small ellip' }, (t.mine ? 'You: ' : '') + t.last)), t.unread ? h('span', { class: 'badge-n' }, t.unread) : null));
   }
   let log, input;
-  function bubble(m) { return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs'), title: new Date(m.ts).toLocaleString() }, h('span', null, m.body)); }
+  function bubble(m) {
+    if (m.system) return h('div', { class: 'bubble system', title: new Date(m.ts).toLocaleString() }, m.body);
+    return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs'), title: new Date(m.ts).toLocaleString() }, m.from && !m.mine ? h('b', { class: 'bfrom' }, m.from) : null, h('span', null, m.body));
+  }
+  const openPane = () => (creating ? newGroupForm() : activeG ? openGroup() : openThread());
+  function newGroupForm() {
+    clear(pane); const name = h('input', { placeholder: 'Group name', maxLength: 40, 'aria-label': 'Group name' }), who = h('input', { placeholder: 'Usernames, separated by commas', 'aria-label': 'Members' });
+    const go = async () => { try { const r = await post('/api/groups', { name: name.value.trim(), members: who.value.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean) }); creating = false; location.hash = '#/messages/group/' + r.id; } catch (e) { toast(e.message, 'error'); } };
+    pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages', onclick: () => { creating = false; } }, '←'), h('strong', null, 'New group')),
+      h('div', { class: 'pad col' }, h('label', { class: 'field' }, h('span', null, 'Name'), name), h('label', { class: 'field' }, h('span', null, 'Add people (up to 19)'), who), h('p', { class: 'muted small' }, 'You can add or remove people later. Players who have blocked you, or whom you have blocked, cannot be added.'), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: go }, 'Create group'))));
+    name.focus();
+  }
+  async function openGroup() {
+    clear(pane); pane.append(spinner());
+    try {
+      const r = await get('/api/groups/' + activeG); clear(pane);
+      log = h('div', { class: 'chat-log', 'aria-live': 'polite' }, r.messages.map(bubble));
+      input = h('input', { placeholder: 'Write to the group…', maxLength: 500, 'aria-label': 'Message', onkeydown: (e) => { if (e.key === 'Enter') send(); } });
+      const people = h('div', { class: 'group-people card', hidden: true });
+      const drawPeople = () => {
+        clear(people); const mine = r.group.owner;
+        people.append(h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('strong', null, `${r.members.length} of ${r.group.max} people`), mine ? h('button', { class: 'btn small ghost', onclick: async () => { const n = prompt('New group name', r.group.name); if (!n) return; try { await post(`/api/groups/${activeG}/rename`, { name: n }); openGroup(); loadThreads(); } catch (e) { toast(e.message, 'error'); } } }, 'Rename') : null));
+        for (const m of r.members) people.append(h('div', { class: 'row gp' }, avatar(m, 24), userLink(m.username), m.isOwner ? h('span', { class: 'chip' }, 'Owner') : null, h('span', { class: 'grow' }), mine && !m.isOwner ? h('button', { class: 'btn small ghost danger', onclick: async () => { try { await post(`/api/groups/${activeG}/kick`, { username: m.username }); openGroup(); } catch (e) { toast(e.message, 'error'); } } }, 'Remove') : null));
+        if (mine) { const add = h('input', { placeholder: 'Add a username', 'aria-label': 'Add a person', onkeydown: (e) => { if (e.key === 'Enter') go(); } }); const go = async () => { if (!add.value.trim()) return; try { await post(`/api/groups/${activeG}/members`, { username: add.value.trim() }); openGroup(); loadThreads(); } catch (e) { toast(e.message, 'error'); } }; people.append(h('div', { class: 'row' }, add, h('button', { class: 'btn small', onclick: go }, 'Add'))); }
+      };
+      drawPeople();
+      const leave = async () => { if (!confirm('Leave this group?')) return; try { await post(`/api/groups/${activeG}/leave`); location.hash = '#/messages'; } catch (e) { toast(e.message, 'error'); } };
+      pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), h('span', { class: 'gav', 'aria-hidden': 'true' }, '👥'), h('strong', { class: 'grow' }, r.group.name), h('button', { class: 'btn small ghost', onclick: () => { people.hidden = !people.hidden; } }, '👥 ' + r.members.length), h('button', { class: 'btn small ghost', onclick: leave }, 'Leave')), people, log, h('div', { class: 'row chat-input' }, input, h('button', { class: 'btn primary', onclick: send }, 'Send')));
+      log.scrollTop = log.scrollHeight; loadThreads();
+    } catch (e) { clear(pane); pane.append(errorBox(e.message)); }
+  }
   async function openThread() {
     clear(pane);
     if (!active) { pane.append(h('div', { class: 'center muted pad' }, 'Select a conversation')); return; }
@@ -50,8 +84,16 @@ export async function messages(root, ctx) {
   }
   async function send() {
     const text = input.value.trim(); if (!text) return;
-    try { await post('/api/messages', { to: active, body: text }); input.value = ''; log.append(bubble({ mine: true, body: text, ts: Date.now() })); log.scrollTop = log.scrollHeight; loadThreads(); } catch (e) { toast(e.message, 'error'); }
+    try {
+      if (activeG) await post(`/api/groups/${activeG}/messages`, { body: text }); else await post('/api/messages', { to: active, body: text });
+      input.value = ''; log.append(bubble({ mine: true, body: text, ts: Date.now() })); log.scrollTop = log.scrollHeight; loadThreads();
+    } catch (e) { toast(e.message, 'error'); }
   }
   ctx.onCleanup(on('ws:dm', (m) => { if (m.from === active && log) { log.append(bubble({ mine: false, body: m.body, ts: m.ts })); log.scrollTop = log.scrollHeight; get('/api/messages/with/' + encodeURIComponent(active)).catch(() => {}); } loadThreads(); }));
-  root.append(h('h1', null, '✉ Messages'), layout); loadThreads(); openThread();
+  ctx.onCleanup(on('ws:gm', (m) => {
+    if (m.removed && m.group === activeG) { toast(m.body, 'info'); location.hash = '#/messages'; return; }
+    if (m.group === activeG && log) { log.append(bubble({ mine: false, system: m.from == null, from: m.from, body: m.body, ts: m.ts })); log.scrollTop = log.scrollHeight; get('/api/groups/' + activeG).catch(() => {}); if (m.from == null) openGroup(); }
+    loadThreads();
+  }));
+  root.append(h('h1', null, '✉ Messages'), layout); loadThreads(); openPane();
 }

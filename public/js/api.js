@@ -80,6 +80,7 @@ export function initGlobalHandlers(navigate) {
   on('ws:notice', (m) => toast(m.text, 'info', 6000));
   on('ws:announce', (m) => m.refresh ? updateBanner() : showBanner('announce-banner', 'Announcement: ' + m.text, [['OK', (b) => b.remove()]]));
   on('ws:friend_request', (m) => { toast(`${m.from} sent you a friend request`, 'info', 6000); play('notify'); });
+  on('ws:gm', (m) => { if (m.from && !location.hash.startsWith('#/messages')) { toast(`👥 ${m.name || 'Group'} · ${m.from}: ${m.body.slice(0, 60)}`, 'info', 5000); play('notify'); } });
   on('ws:dm', (m) => { if (!location.hash.startsWith('#/messages')) { toast(`✉ ${m.from}: ${m.body.slice(0, 60)}`, 'info', 5000); play('notify'); } });
   on('ws:challenge', (m) => {
     play('notify');

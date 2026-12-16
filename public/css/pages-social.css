@@ -52,3 +52,9 @@ tr.out td { opacity: .55; } .table tr.me td { background: color-mix(in srgb, var
 .motd { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 18px 0; }
 .motd-ico { font-size: 2.2rem; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .motd-body { flex: 1; min-width: 220px; }
+.thread-tools { padding: 10px 12px 4px; } .thread-head { padding: 10px 14px 2px; font-weight: 700; }
+.gav { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--card2); flex: none; font-size: 1rem; }
+.chat-head .gav { width: 28px; height: 28px; font-size: .85rem; }
+.bubble.system { align-self: center; background: transparent; color: var(--muted); font-size: .82rem; text-align: center; max-width: 90%; }
+.bubble .bfrom { display: block; font-size: .74rem; color: var(--accent); margin-bottom: 1px; }
+.group-people { margin: 8px 12px 0; display: grid; gap: 6px; } .group-people[hidden] { display: none; } .group-people .gp { gap: 8px; }

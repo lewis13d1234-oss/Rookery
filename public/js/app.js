@@ -11,7 +11,7 @@ const ROUTES = [
   ['/', 'home'], ['/play', 'play'], ['/watch', 'play', 'watch'], ['/play/computer', 'computer'], ['/play/local', 'local'], ['/team', 'team'], ['/team/:id', 'team'], ['/game/:id', 'game'], ['/join/:code', 'game', 'join'],
   ['/puzzles', 'puzzles'], ['/puzzles/:mode', 'puzzles', 'mode'], ['/learn', 'learn'], ['/daily', 'daily'], ['/daily/:id', 'daily', 'game'], ['/coach', 'coach'], ['/variants', 'variants'], ['/endgames', 'endgames'], ['/vision', 'vision'], ['/mods', 'mods'], ['/badges', 'badges'], ['/train', 'train'], ['/train/:eco', 'train', 'line'], ['/endgames/:id', 'endgames', 'drill'], ['/learn/:id', 'learn', 'lesson'], ['/openings', 'openings'],
   ['/analysis', 'analysis'], ['/editor', 'editor'], ['/support', 'support'], ['/about', 'about'], ['/botmatch', 'botmatch'], ['/analysis/:id', 'analysis'], ['/u/:name', 'profile'], ['/leaderboard', 'leaderboard'],
-  ['/friends', 'social', 'friends'], ['/messages', 'social', 'messages'], ['/messages/:name', 'social', 'messages'],
+  ['/friends', 'social', 'friends'], ['/messages', 'social', 'messages'], ['/messages/group/:gid', 'social', 'messages'], ['/messages/:name', 'social', 'messages'],
   ['/clubs', 'clubs'], ['/clubs/:id', 'clubs', 'club'], ['/tournaments', 'tournaments'], ['/tournaments/new', 'tournaments', 'create'], ['/tournaments/:id', 'tournaments', 'detail'],
   ['/settings', 'settings'], ['/login', 'auth', 'login'], ['/register', 'auth', 'register'], ['/forgot', 'auth', 'forgot'], ['/reset/:token', 'auth', 'reset'], ['/admin', 'admin'],
 ].map(([p, mod, fn]) => { const keys = []; const re = new RegExp('^' + p.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$'); return { re, keys, mod, fn }; });
