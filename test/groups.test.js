@@ -4,7 +4,7 @@ const PORT = 3800 + Math.floor(Math.random() * 90), DB = path.join(os.tmpdir(), 
 const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ROOKERY_DB: DB, ROOKERY_ADMIN_USERNAME: 'nobody' }, stdio: 'ignore' });
 let passed = 0, failed = 0; const ok = (c, n) => { c ? passed++ : failed++; console.log(c ? 'PASS' : 'FAIL', n); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-class C { constructor(ip) { this.ip = ip; this.ck = ''; } async api(m, p, b) { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', 'x-rookery': '1', 'x-forwarded-for': this.ip, cookie: this.ck }, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) this.ck = sc.split(';')[0]; return { s: r.status, j: await r.json().catch(() => ({})) }; } }
+class C { constructor(ip) { this.ip = ip; this.ck = ''; } async api(m, p, b) { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', 'x-rookery': '1', 'x-forwarded-for': this.ip, cookie: this.ck }, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) this.ck = sc.split(';')[0]; return { s: r.status, j: await r.json().catch(() => ({})) }; } async raw(p) { const r = await fetch(base + p, { headers: { 'x-forwarded-for': this.ip, cookie: this.ck } }); return { s: r.status, type: r.headers.get('content-type'), disp: r.headers.get('content-disposition'), len: (await r.arrayBuffer()).byteLength }; } }
 try {
   for (let i = 0; i < 40 && !(await fetch(base + '/api/config').then((r) => r.ok).catch(() => false)); i++) await sleep(150);
   const A = new C('6.6.6.1'), B = new C('6.6.6.2'), Z = new C('6.6.6.3'), D = new C('6.6.6.4'), N = new C('6.6.6.5');
@@ -39,6 +39,31 @@ try {
   r = await B.api('GET', `/api/groups/${g}`); ok(r.j.group.owner === true, 'the longest-standing member becomes the owner');
   r = await A.api('GET', `/api/groups/${g}`); ok(r.s === 404, 'someone who left cannot read it');
   r = await A.api('POST', '/api/groups', { name: 'Solo' }); const solo = r.j.id; await A.api('POST', `/api/groups/${solo}/leave`); r = await A.api('GET', '/api/groups'); ok(!r.j.groups.some((x) => x.id === solo), 'a group with nobody left is deleted');
+  // ---- files, images and GIFs
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]).toString('base64'), GIF = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(40, 2)]).toString('base64');
+  r = await A.api('POST', '/api/groups', { name: 'Pics', members: ['gc_ben'] }); const pg = r.j.id;
+  r = await A.api('POST', '/api/attachments', { group: pg, name: 'board.png', data: PNG }); ok(r.s === 200 && r.j.file.image && r.j.file.mime === 'image/png', 'an image uploads and is recognised from its contents'); const f1 = r.j.file.id;
+  r = await A.api('POST', `/api/groups/${pg}/messages`, { body: '', file: f1 }); ok(r.s === 200 && r.j.file.name === 'board.png', 'a message can be just a file');
+  r = await A.api('POST', `/api/groups/${pg}/messages`, { body: '', file: f1 }); ok(r.s === 400, 'an uploaded file can only be sent once');
+  r = await B.api('GET', `/api/groups/${pg}`); const fm = r.j.messages.find((m) => m.file); ok(fm && fm.file.id === f1 && fm.body === '', 'members see the file in the conversation');
+  r = await B.raw('/api/files/' + f1); ok(r.s === 200 && r.type === 'image/png' && r.disp === 'inline', 'a member can open the image');
+  r = await D.raw('/api/files/' + f1); ok(r.s === 404, 'outsiders cannot open it');
+  r = await N.raw('/api/files/' + f1); ok(r.s === 401, 'logged-out visitors cannot open it');
+  r = await B.api('GET', '/api/groups'); ok(r.j.groups.find((x) => x.id === pg).last === '📎 board.png', 'the group list shows the file name as the latest message');
+  r = await A.api('POST', '/api/attachments', { to: 'gc_ben', name: 'fun.gif', data: GIF }); const f2 = r.j.file.id; ok(r.j.file.mime === 'image/gif', 'a GIF is accepted');
+  r = await A.api('POST', '/api/messages', { to: 'gc_ben', body: 'look', file: f2 }); ok(r.s === 200, 'a direct message can carry a file with text');
+  r = await B.api('GET', '/api/messages/with/gc_ann'); ok(r.j.messages.at(-1).file?.mime === 'image/gif' && r.j.messages.at(-1).body === 'look', 'the other person receives it');
+  r = await B.raw('/api/files/' + f2); ok(r.s === 200 && r.type === 'image/gif', 'and can open it');
+  r = await D.raw('/api/files/' + f2); ok(r.s === 404, 'a third person cannot open a direct-message file');
+  r = await A.api('POST', '/api/attachments', { to: 'gc_ben', name: 'notes.txt', data: Buffer.from('hello').toString('base64') }); const f3 = r.j.file.id; ok(r.j.file.image === false, 'other files upload too');
+  await A.api('POST', '/api/messages', { to: 'gc_ben', body: '', file: f3 }); r = await B.raw('/api/files/' + f3); ok(r.type === 'application/octet-stream' && /attachment; filename="notes.txt"/.test(r.disp), 'non-images always download, never display');
+  r = await A.api('POST', '/api/attachments', { to: 'gc_ben', name: 'evil.png', data: Buffer.from('<script>alert(1)</script>').toString('base64') }); const f4 = r.j.file.id; ok(r.j.file.mime === 'application/octet-stream', 'a page disguised as a picture is not treated as one');
+  r = await A.api('POST', '/api/attachments', { to: 'gc_ben', name: 'setup.exe', data: Buffer.from('MZ').toString('base64') }); ok(r.s === 400, 'programs are refused');
+  r = await A.api('POST', '/api/attachments', { to: 'gc_ben', name: 'big.bin', data: Buffer.alloc(5 * 1024 * 1024 + 10, 3).toString('base64') }); ok(r.s === 400 || r.s === 413, 'files over 5 MB are refused');
+  r = await A.api('POST', '/api/attachments', { to: 'gc_ben', name: '../../etc/passwd', data: Buffer.from('x').toString('base64') }); ok(r.j.file.name === 'passwd', 'folder tricks in names are removed');
+  r = await B.api('POST', '/api/messages', { to: 'gc_ben', body: '', file: f4 }); ok(r.s === 400, 'you cannot send someone else\'s upload');
+  r = await A.api('POST', '/api/messages', { to: 'gc_dan', body: '', file: f4 }); ok(r.s === 400, 'an upload only goes to the person it was prepared for');
+  r = await N.api('POST', '/api/attachments', { to: 'gc_ben', name: 'a.txt', data: 'eA==' }); ok(r.s === 401, 'uploading needs an account');
 } catch (e) { failed++; console.log('FAIL (exception)', e.message); }
 srv.kill(); for (const f of [DB, DB + '-wal', DB + '-shm']) try { fs.unlinkSync(f); } catch {}
 console.log(`groups: ${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

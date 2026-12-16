@@ -63,7 +63,7 @@ async function handleApi(req, res, url) {
     const out = await route.fn({ req, res, user, params, query: Object.fromEntries(url.searchParams), body, ip, ua: req.headers['user-agent'], token, setCookie, origin: originOf(req) });
     const headers = { ...HEADERS };
     if (cookie !== null) headers['Set-Cookie'] = `${S.COOKIE}=${encodeURIComponent(cookie)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${cookie ? S.SESSION_DAYS * 86400 : 0}${isHttps(req) ? '; Secure' : ''}`;
-    if (out && out.__raw) { headers['Content-Type'] = out.type; headers['Cache-Control'] = out.cache || 'no-store'; if (out.filename) headers['Content-Disposition'] = `attachment; filename="${out.filename}"`; res.writeHead(200, headers); return res.end(out.__raw); }
+    if (out && out.__raw) { headers['Content-Type'] = out.type; headers['Cache-Control'] = out.cache || 'no-store'; if (out.inline) headers['Content-Disposition'] = 'inline'; else if (out.filename) headers['Content-Disposition'] = `attachment; filename="${out.filename}"`; res.writeHead(200, headers); return res.end(out.__raw); }
     headers['Content-Type'] = 'application/json; charset=utf-8'; headers['Cache-Control'] = 'no-store';
     res.writeHead(200, headers); res.end(JSON.stringify(out ?? { ok: true }));
   } catch (e) {

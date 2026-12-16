@@ -41,8 +41,33 @@ export async function messages(root, ctx) {
   let log, input;
   function bubble(m) {
     if (m.system) return h('div', { class: 'bubble system', title: new Date(m.ts).toLocaleString() }, m.body);
-    return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs'), title: new Date(m.ts).toLocaleString() }, m.from && !m.mine ? h('b', { class: 'bfrom' }, m.from) : null, h('span', null, m.body));
+    return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs') + (m.file?.image ? ' has-img' : ''), title: new Date(m.ts).toLocaleString() }, m.from && !m.mine ? h('b', { class: 'bfrom' }, m.from) : null, m.file ? fileView(m.file) : null, m.body ? h('span', null, m.body) : null);
   }
+  const fmtSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+  function fileView(f) {
+    const url = '/api/files/' + f.id;
+    if (f.image) return h('a', { class: 'chat-img-link', href: url, target: '_blank', rel: 'noopener' }, h('img', { class: 'chat-img', src: url, alt: f.name, loading: 'lazy', onload: () => { if (log) log.scrollTop = log.scrollHeight; } }));
+    return h('a', { class: 'chat-file', href: url, download: f.name }, h('span', { class: 'cf-ico', 'aria-hidden': 'true' }, '📄'), h('span', { class: 'cf-txt' }, h('strong', null, f.name), h('small', null, fmtSize(f.size) + ' · tap to download')));
+  }
+  // ---- attaching: the paperclip, pasting a picture, or dropping a file on the chat
+  let pending = null, pendingBox = null;
+  const FILE_MAX = 5 * 1024 * 1024;
+  function setPending(f) {
+    if (f && f.size > FILE_MAX) { toast('Files can be up to 5 MB', 'error'); return; }
+    pending = f || null; if (!pendingBox) return; clear(pendingBox); pendingBox.hidden = !pending; if (!pending) return;
+    const isImg = /^image\//.test(pending.type); const url = isImg ? URL.createObjectURL(pending) : null;
+    pendingBox.append(url ? h('img', { class: 'pend-thumb', src: url, alt: '' }) : h('span', { class: 'cf-ico', 'aria-hidden': 'true' }, '📄'), h('span', { class: 'grow ellip' }, pending.name || 'pasted image', h('small', { class: 'muted' }, ' · ' + fmtSize(pending.size))), h('button', { class: 'btn small ghost', 'aria-label': 'Remove attachment', onclick: () => setPending(null) }, '✕'));
+  }
+  const toB64 = async (file) => { const u = new Uint8Array(await file.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  function composer(placeholder) {
+    pending = null; pendingBox = h('div', { class: 'pending row', hidden: true });
+    const inp = h('input', { class: 'msg-input', placeholder, maxLength: 500, 'aria-label': 'Message', onkeydown: (e) => { if (e.key === 'Enter') send(); }, onpaste: (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { e.preventDefault(); setPending(f); } } });
+    const pick = h('input', { type: 'file', hidden: true, onchange: () => { if (pick.files[0]) setPending(pick.files[0]); pick.value = ''; } });
+    input = inp;
+    return h('div', { class: 'composer' }, pendingBox, h('div', { class: 'row chat-input' }, h('button', { class: 'btn ghost attach-btn', title: 'Attach a picture, GIF or file', 'aria-label': 'Attach a file', onclick: () => pick.click() }, '📎'), pick, inp, h('button', { class: 'btn primary', onclick: send }, 'Send')));
+  }
+  pane.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files') && (active || activeG)) e.preventDefault(); });
+  pane.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && (active || activeG)) { e.preventDefault(); setPending(f); } });
   const openPane = () => (creating ? newGroupForm() : activeG ? openGroup() : openThread());
   function newGroupForm() {
     clear(pane); const name = h('input', { placeholder: 'Group name', maxLength: 40, 'aria-label': 'Group name' }), who = h('input', { placeholder: 'Usernames, separated by commas', 'aria-label': 'Members' });
@@ -56,7 +81,7 @@ export async function messages(root, ctx) {
     try {
       const r = await get('/api/groups/' + activeG); clear(pane);
       log = h('div', { class: 'chat-log', 'aria-live': 'polite' }, r.messages.map(bubble));
-      input = h('input', { placeholder: 'Write to the group…', maxLength: 500, 'aria-label': 'Message', onkeydown: (e) => { if (e.key === 'Enter') send(); } });
+      const comp = composer('Write to the group…');
       const people = h('div', { class: 'group-people card', hidden: true });
       const drawPeople = () => {
         clear(people); const mine = r.group.owner;
@@ -66,7 +91,7 @@ export async function messages(root, ctx) {
       };
       drawPeople();
       const leave = async () => { if (!confirm('Leave this group?')) return; try { await post(`/api/groups/${activeG}/leave`); location.hash = '#/messages'; } catch (e) { toast(e.message, 'error'); } };
-      pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), h('span', { class: 'gav', 'aria-hidden': 'true' }, '👥'), h('strong', { class: 'grow' }, r.group.name), h('button', { class: 'btn small ghost', onclick: () => { people.hidden = !people.hidden; } }, '👥 ' + r.members.length), h('button', { class: 'btn small ghost', onclick: leave }, 'Leave')), people, log, h('div', { class: 'row chat-input' }, input, h('button', { class: 'btn primary', onclick: send }, 'Send')));
+      pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), h('span', { class: 'gav', 'aria-hidden': 'true' }, '👥'), h('strong', { class: 'grow' }, r.group.name), h('button', { class: 'btn small ghost', onclick: () => { people.hidden = !people.hidden; } }, '👥 ' + r.members.length), h('button', { class: 'btn small ghost', onclick: leave }, 'Leave')), people, log, comp);
       log.scrollTop = log.scrollHeight; loadThreads();
     } catch (e) { clear(pane); pane.append(errorBox(e.message)); }
   }
@@ -77,22 +102,25 @@ export async function messages(root, ctx) {
     try {
       const r = await get('/api/messages/with/' + encodeURIComponent(active)); clear(pane);
       log = h('div', { class: 'chat-log', 'aria-live': 'polite' }, r.messages.map(bubble));
-      input = h('input', { placeholder: 'Write a message…', maxLength: 500, 'aria-label': 'Message', onkeydown: (e) => { if (e.key === 'Enter') send(); } });
-      pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), avatar(r.user, 28), userLink(r.user.username)), log, h('div', { class: 'row chat-input' }, input, h('button', { class: 'btn primary', onclick: send }, 'Send')));
+      const comp = composer('Write a message…');
+      pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), avatar(r.user, 28), userLink(r.user.username)), log, comp);
       log.scrollTop = log.scrollHeight; loadThreads();
     } catch (e) { clear(pane); pane.append(errorBox(e.message)); }
   }
+  let sending = false;
   async function send() {
-    const text = input.value.trim(); if (!text) return;
+    const text = input.value.trim(); if ((!text && !pending) || sending) return; sending = true;
     try {
-      if (activeG) await post(`/api/groups/${activeG}/messages`, { body: text }); else await post('/api/messages', { to: active, body: text });
-      input.value = ''; log.append(bubble({ mine: true, body: text, ts: Date.now() })); log.scrollTop = log.scrollHeight; loadThreads();
-    } catch (e) { toast(e.message, 'error'); }
+      let file = null;
+      if (pending) { const up = await post('/api/attachments', { name: pending.name || 'pasted-image.png', data: await toB64(pending), ...(activeG ? { group: activeG } : { to: active }) }); file = up.file; }
+      const out = activeG ? await post(`/api/groups/${activeG}/messages`, { body: text, file: file?.id }) : await post('/api/messages', { to: active, body: text, file: file?.id });
+      input.value = ''; setPending(null); log.append(bubble({ mine: true, body: text, ts: Date.now(), file: out.file })); log.scrollTop = log.scrollHeight; loadThreads();
+    } catch (e) { toast(e.message, 'error'); } finally { sending = false; }
   }
-  ctx.onCleanup(on('ws:dm', (m) => { if (m.from === active && log) { log.append(bubble({ mine: false, body: m.body, ts: m.ts })); log.scrollTop = log.scrollHeight; get('/api/messages/with/' + encodeURIComponent(active)).catch(() => {}); } loadThreads(); }));
+  ctx.onCleanup(on('ws:dm', (m) => { if (m.from === active && log) { log.append(bubble({ mine: false, body: m.body, ts: m.ts, file: m.file })); log.scrollTop = log.scrollHeight; get('/api/messages/with/' + encodeURIComponent(active)).catch(() => {}); } loadThreads(); }));
   ctx.onCleanup(on('ws:gm', (m) => {
     if (m.removed && m.group === activeG) { toast(m.body, 'info'); location.hash = '#/messages'; return; }
-    if (m.group === activeG && log) { log.append(bubble({ mine: false, system: m.from == null, from: m.from, body: m.body, ts: m.ts })); log.scrollTop = log.scrollHeight; get('/api/groups/' + activeG).catch(() => {}); if (m.from == null) openGroup(); }
+    if (m.group === activeG && log) { log.append(bubble({ mine: false, system: m.from == null, from: m.from, body: m.body, ts: m.ts, file: m.file })); log.scrollTop = log.scrollHeight; get('/api/groups/' + activeG).catch(() => {}); if (m.from == null) openGroup(); }
     loadThreads();
   }));
   root.append(h('h1', null, '✉ Messages'), layout); loadThreads(); openPane();

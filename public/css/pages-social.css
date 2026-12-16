@@ -58,3 +58,9 @@ tr.out td { opacity: .55; } .table tr.me td { background: color-mix(in srgb, var
 .bubble.system { align-self: center; background: transparent; color: var(--muted); font-size: .82rem; text-align: center; max-width: 90%; }
 .bubble .bfrom { display: block; font-size: .74rem; color: var(--accent); margin-bottom: 1px; }
 .group-people { margin: 8px 12px 0; display: grid; gap: 6px; } .group-people[hidden] { display: none; } .group-people .gp { gap: 8px; }
+.composer { border-top: 1px solid var(--line); } .composer .chat-input { border-top: 0; }
+.attach-btn { padding: 0 12px; font-size: 1.1rem; } .pending { padding: 8px 12px 0; gap: 8px; } .pending[hidden] { display: none; }
+.pend-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
+.chat-img { display: block; max-width: min(320px, 100%); max-height: 320px; border-radius: 8px; } .bubble.has-img { padding: 4px; } .bubble.has-img > span { display: block; padding: 4px 8px 4px; }
+.chat-img-link { display: block; line-height: 0; }
+.chat-file { display: flex; gap: 10px; align-items: center; color: inherit; text-decoration: none; padding: 4px 2px; } .chat-file .cf-ico { font-size: 1.6rem; } .chat-file .cf-txt { display: grid; min-width: 0; } .chat-file strong { overflow-wrap: anywhere; } .chat-file small { opacity: .7; }

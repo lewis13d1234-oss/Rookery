@@ -18,13 +18,13 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await B.goto(`${BASE}/#/friends`); await B.waitForSelector('text=Friend requests'); await B.click('button:has-text("Accept")'); await B.waitForSelector(`.person:has-text("${an}")`);
   ok(true, 'friend request sent and accepted across sessions');
   // --- DMs, with XSS payload
-  await A.goto(`${BASE}/#/messages/${bn}`); await A.waitForSelector('.chat-input input');
+  await A.goto(`${BASE}/#/messages/${bn}`); await A.waitForSelector('.msg-input');
   const xss = '<img src=x onerror="window.__pwn=1"><script>window.__pwn=1</script>';
-  await A.fill('.chat-input input', xss); await A.press('.chat-input input', 'Enter'); await A.waitForSelector('.bubble.mine');
+  await A.fill('.msg-input', xss); await A.press('.msg-input', 'Enter'); await A.waitForSelector('.bubble.mine');
   await B.goto(`${BASE}/#/messages/${an}`); await B.waitForSelector('.bubble.theirs');
   ok((await B.locator('.bubble.theirs').first().innerText()).includes('<img'), 'XSS payload shown as literal text');
   ok(!(await B.evaluate(() => window.__pwn)) && (await B.locator('.chat-log img').count()) === 0, 'no script / img injected');
-  await B.fill('.chat-input input', 'hello ada'); await B.press('.chat-input input', 'Enter');
+  await B.fill('.msg-input', 'hello ada'); await B.press('.msg-input', 'Enter');
   await A.waitForSelector('.bubble.theirs:has-text("hello ada")', { timeout: 5000 }); ok(true, 'DM delivered live over WebSocket');
   // --- clubs
   await A.goto(`${BASE}/#/clubs`); await A.click('text=＋ Create a club'); await A.fill('.modal input', 'Club ' + sfx); await A.fill('.modal textarea', '<b>bold</b> desc'); await A.click('.modal .btn.primary');

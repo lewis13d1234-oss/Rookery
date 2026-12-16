@@ -498,22 +498,51 @@ route('DELETE', '/api/friends/:name', { auth: 'user' }, ({ user, params }) => { 
 route('POST', '/api/blocks', { auth: 'user' }, ({ user, body }) => { const o = userByName(body.username); if (o.id === user.id) throw bad('You cannot block yourself'); q.run('INSERT OR IGNORE INTO blocks (user_id,blocked_id,created_at) VALUES (?,?,?)', user.id, o.id, nowMs()); q.run('DELETE FROM friends WHERE (user_id=? AND friend_id=?) OR (user_id=? AND friend_id=?)', user.id, o.id, o.id, user.id); return { ok: true }; });
 route('DELETE', '/api/blocks/:name', { auth: 'user' }, ({ user, params }) => { q.run('DELETE FROM blocks WHERE user_id=? AND blocked_id=?', user.id, userByName(params.name).id); return { ok: true }; });
 route('GET', '/api/messages/threads', { auth: 'user' }, ({ user }) => {
-  const rows = q.all(`SELECT u.*, m.body, m.ts, m.from_id, (SELECT COUNT(*) FROM messages x WHERE x.to_id=? AND x.from_id=u.id AND x.read=0) unread FROM messages m JOIN users u ON u.id = CASE WHEN m.from_id=? THEN m.to_id ELSE m.from_id END WHERE m.id IN (SELECT MAX(id) FROM messages WHERE club_id IS NULL AND game_id IS NULL AND (from_id=? OR to_id=?) GROUP BY CASE WHEN from_id=? THEN to_id ELSE from_id END) ORDER BY m.ts DESC`, user.id, user.id, user.id, user.id, user.id);
+  const rows = q.all(`SELECT u.*, CASE WHEN m.body='' AND m.att_id IS NOT NULL THEN '📎 ' || COALESCE((SELECT name FROM attachments WHERE id=m.att_id),'file') ELSE m.body END body, m.ts, m.from_id, (SELECT COUNT(*) FROM messages x WHERE x.to_id=? AND x.from_id=u.id AND x.read=0) unread FROM messages m JOIN users u ON u.id = CASE WHEN m.from_id=? THEN m.to_id ELSE m.from_id END WHERE m.id IN (SELECT MAX(id) FROM messages WHERE club_id IS NULL AND game_id IS NULL AND (from_id=? OR to_id=?) GROUP BY CASE WHEN from_id=? THEN to_id ELSE from_id END) ORDER BY m.ts DESC`, user.id, user.id, user.id, user.id, user.id);
   return { threads: rows.map((r) => ({ user: pub(r), last: r.body, ts: r.ts, mine: r.from_id === user.id, unread: r.unread })) };
 });
 route('GET', '/api/messages/with/:name', { auth: 'user' }, ({ user, params }) => {
   const o = userByName(params.name);
-  const rows = q.all('SELECT id,from_id,body,ts FROM messages WHERE club_id IS NULL AND game_id IS NULL AND ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?)) ORDER BY id DESC LIMIT 100', user.id, o.id, o.id, user.id).reverse();
+  const rows = q.all('SELECT m.id,m.from_id,m.body,m.ts,a.id fid,a.name fname,a.mime fmime,a.size fsize FROM messages m LEFT JOIN attachments a ON a.id=m.att_id WHERE m.club_id IS NULL AND m.game_id IS NULL AND ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) ORDER BY m.id DESC LIMIT 100', user.id, o.id, o.id, user.id).reverse();
   q.run('UPDATE messages SET read=1 WHERE to_id=? AND from_id=?', user.id, o.id);
-  return { user: pub(o), messages: rows.map((m) => ({ id: m.id, mine: m.from_id === user.id, body: m.body, ts: m.ts })) };
+  return { user: pub(o), messages: rows.map((m) => ({ id: m.id, mine: m.from_id === user.id, body: m.body, ts: m.ts, file: fileOut(m) })) };
 });
 route('POST', '/api/messages', { auth: 'user', rl: ['dm', 40, 60_000] }, ({ user, body }) => {
-  active(user); const o = userByName(body.to); const text = S.cleanChat(vText(body.body, { min: 1, max: 500, field: 'Message' }));
+  active(user); const o = userByName(body.to); const text = S.cleanChat(vText(body.body || '', { min: body.file ? 0 : 1, max: 500, field: 'Message' }));
   if (blockedEither(user.id, o.id)) throw new HttpError(403, 'You cannot message this user');
-  const ok = S.chatAllowed(user.id, text); if (!ok.ok) throw new HttpError(429, ok.reason);
-  const id = Number(q.run('INSERT INTO messages (from_id,to_id,body,ts) VALUES (?,?,?,?)', user.id, o.id, text, nowMs()).lastInsertRowid);
-  hub.sendUser(o.id, { t: 'dm', from: user.username, body: text, ts: nowMs(), id });
-  return { id };
+  if (text) { const ok = S.chatAllowed(user.id, text); if (!ok.ok) throw new HttpError(429, ok.reason); }
+  const att = body.file ? takeFile(user, body.file, { to_user: o.id }) : null;
+  const id = Number(q.run('INSERT INTO messages (from_id,to_id,body,ts,att_id) VALUES (?,?,?,?,?)', user.id, o.id, text, nowMs(), att?.id || null).lastInsertRowid);
+  hub.sendUser(o.id, { t: 'dm', from: user.username, body: text, ts: nowMs(), id, file: att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null });
+  return { id, file: att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null };
+});
+// ---- files, images and GIFs in messages
+const FILE_MAX = 5 * 1024 * 1024, FILE_QUOTA = 100 * 1024 * 1024, BLOCKED_EXT = /\.(exe|bat|cmd|com|scr|msi|vbs|vbe|ps1|jar|apk|dll|sh|app|pif|lnk|reg|hta|cpl)$/i;
+const sniff = (b) => { if (b.length > 12 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png'; if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'; if (b.length > 6 && b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif'; if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp'; return null; };
+const fileOut = (r) => (r && r.fid ? { id: r.fid, name: r.fname, mime: r.fmime, size: r.fsize, image: r.fmime.startsWith('image/') } : null);
+const cleanName = (n) => { let x = String(n || 'file').split(/[\\/]/).pop().replace(/[^\w.\- ()\[\]]+/g, '_').replace(/\s+/g, ' ').trim().replace(/^\.+/, ''); if (x.length > 80) { const e = x.match(/\.[A-Za-z0-9]{1,8}$/)?.[0] || ''; x = x.slice(0, 80 - e.length) + e; } return x || 'file'; };
+function takeFile(user, id, dest) {
+  const a = q.get('SELECT id,owner_id,to_user,to_group,name,mime,size,used FROM attachments WHERE id=?', String(id));
+  if (!a || a.owner_id !== user.id || a.used || (dest.to_user ? a.to_user !== dest.to_user : a.to_group !== dest.to_group)) throw bad('That file is no longer available, attach it again');
+  q.run('UPDATE attachments SET used=1 WHERE id=?', a.id); return a;
+}
+route('POST', '/api/attachments', { auth: 'user', maxBody: 7_400_000, rl: ['upload', 30, 3600_000] }, ({ user, body }) => {
+  active(user); const name = cleanName(body.name); if (BLOCKED_EXT.test(name)) throw bad('Programs and scripts cannot be sent here');
+  if (typeof body.data !== 'string' || !body.data) throw bad('No file'); const buf = Buffer.from(body.data, 'base64'); if (!buf.length) throw bad('That file is empty'); if (buf.length > FILE_MAX) throw bad('Files can be up to 5 MB');
+  let to_user = null, to_group = null;
+  if (body.group != null) to_group = gOf(user, body.group).id; else { const o = userByName(body.to); if (blockedEither(user.id, o.id)) throw new HttpError(403, 'You cannot message this user'); to_user = o.id; }
+  const used = q.get('SELECT COALESCE(SUM(size),0) n FROM attachments WHERE owner_id=?', user.id).n; if (used + buf.length > FILE_QUOTA) throw bad('You have used your 100 MB of file space. Ask a moderator to clear old files or send fewer.');
+  const mime = sniff(buf) || 'application/octet-stream'; const id = crypto.randomBytes(16).toString('hex');
+  q.run('DELETE FROM attachments WHERE owner_id=? AND used=0 AND ts<?', user.id, nowMs() - 3600_000);
+  q.run('INSERT INTO attachments (id,owner_id,to_user,to_group,name,mime,size,data,used,ts) VALUES (?,?,?,?,?,?,?,?,0,?)', id, user.id, to_user, to_group, name, mime, buf.length, buf, nowMs());
+  return { file: { id, name, mime, size: buf.length, image: mime.startsWith('image/') } };
+});
+route('GET', '/api/files/:id', { auth: 'user' }, ({ user, params }) => {
+  const a = q.get('SELECT * FROM attachments WHERE id=?', params.id);
+  const allowed = a && (a.owner_id === user.id || (a.used && ((a.to_user && a.to_user === user.id) || (a.to_group && gMember(a.to_group, user.id)))));
+  if (!allowed) throw new HttpError(404, 'File not found');
+  const img = a.mime.startsWith('image/'); // only sniffed raster images are ever shown inline; everything else downloads
+  return { __raw: Buffer.from(a.data), type: img ? a.mime : 'application/octet-stream', cache: 'private, max-age=86400', ...(img ? { inline: true } : { filename: a.name.replace(/"/g, '') }) };
 });
 // ---- group chats (up to 20 people, owner adds and removes, anyone can leave)
 const GROUP_MAX = 20, GROUPS_PER_USER = 20;
@@ -534,7 +563,7 @@ function gAdd(user, g, name) {
 function gSystem(gid, text) { const ts = nowMs(); const id = Number(q.run('INSERT INTO chat_group_messages (group_id,from_id,body,ts) VALUES (?,NULL,?,?)', gid, text, ts).lastInsertRowid); gNotify(gid, { t: 'gm', group: gid, from: null, body: text, ts, id }); }
 route('GET', '/api/groups', { auth: 'user' }, ({ user }) => {
   const rows = q.all('SELECT g.*, m.last_read, (SELECT COUNT(*) FROM chat_group_members WHERE group_id=g.id) members FROM chat_groups g JOIN chat_group_members m ON m.group_id=g.id WHERE m.user_id=?', user.id);
-  const out = rows.map((g) => { const last = q.get('SELECT x.body, x.ts, u.username FROM chat_group_messages x LEFT JOIN users u ON u.id=x.from_id WHERE x.group_id=? ORDER BY x.id DESC LIMIT 1', g.id); const unread = q.get('SELECT COUNT(*) n FROM chat_group_messages WHERE group_id=? AND id>? AND (from_id IS NULL OR from_id<>?)', g.id, g.last_read, user.id).n; return { id: g.id, name: g.name, members: g.members, last: last?.body || '', lastFrom: last?.username || null, ts: last?.ts || g.created_at, unread }; });
+  const out = rows.map((g) => { const last = q.get("SELECT CASE WHEN x.body='' AND x.att_id IS NOT NULL THEN '📎 ' || COALESCE((SELECT name FROM attachments WHERE id=x.att_id),'file') ELSE x.body END body, x.ts, u.username FROM chat_group_messages x LEFT JOIN users u ON u.id=x.from_id WHERE x.group_id=? ORDER BY x.id DESC LIMIT 1", g.id); const unread = q.get('SELECT COUNT(*) n FROM chat_group_messages WHERE group_id=? AND id>? AND (from_id IS NULL OR from_id<>?)', g.id, g.last_read, user.id).n; return { id: g.id, name: g.name, members: g.members, last: last?.body || '', lastFrom: last?.username || null, ts: last?.ts || g.created_at, unread }; });
   return { groups: out.sort((a, b) => b.ts - a.ts) };
 });
 route('POST', '/api/groups', { auth: 'user', rl: ['gcreate', 10, 3600_000] }, ({ user, body }) => {
@@ -549,16 +578,17 @@ route('POST', '/api/groups', { auth: 'user', rl: ['gcreate', 10, 3600_000] }, ({
   return { id };
 });
 route('GET', '/api/groups/:id', { auth: 'user' }, ({ user, params }) => {
-  const g = gOf(user, params.id); const rows = q.all('SELECT x.id, x.from_id, x.body, x.ts, u.username FROM chat_group_messages x LEFT JOIN users u ON u.id=x.from_id WHERE x.group_id=? AND x.ts >= ? ORDER BY x.id DESC LIMIT 100', g.id, gMember(g.id, user.id).joined_at).reverse();
+  const g = gOf(user, params.id); const rows = q.all('SELECT x.id, x.from_id, x.body, x.ts, u.username, a.id fid, a.name fname, a.mime fmime, a.size fsize FROM chat_group_messages x LEFT JOIN users u ON u.id=x.from_id LEFT JOIN attachments a ON a.id=x.att_id WHERE x.group_id=? AND x.ts >= ? ORDER BY x.id DESC LIMIT 100', g.id, gMember(g.id, user.id).joined_at).reverse();
   const maxId = rows.length ? rows[rows.length - 1].id : 0; q.run('UPDATE chat_group_members SET last_read=MAX(last_read,?) WHERE group_id=? AND user_id=?', maxId, g.id, user.id);
-  return { group: { id: g.id, name: g.name, owner: g.owner_id === user.id, max: GROUP_MAX }, members: gMembers(g.id).map((u) => ({ ...pub(u), isOwner: u.id === g.owner_id })), messages: rows.map((m) => ({ id: m.id, mine: m.from_id === user.id, system: m.from_id == null, from: m.username, body: m.body, ts: m.ts })) };
+  return { group: { id: g.id, name: g.name, owner: g.owner_id === user.id, max: GROUP_MAX }, members: gMembers(g.id).map((u) => ({ ...pub(u), isOwner: u.id === g.owner_id })), messages: rows.map((m) => ({ id: m.id, mine: m.from_id === user.id, system: m.from_id == null, from: m.username, body: m.body, ts: m.ts, file: fileOut(m) })) };
 });
 route('POST', '/api/groups/:id/messages', { auth: 'user', rl: ['gmsg', 60, 60_000] }, ({ user, params, body }) => {
-  active(user); const g = gOf(user, params.id); const text = S.cleanChat(vText(body.body, { min: 1, max: 500, field: 'Message' }));
-  const ok = S.chatAllowed(user.id, text); if (!ok.ok) throw new HttpError(429, ok.reason);
-  const ts = nowMs(); const id = Number(q.run('INSERT INTO chat_group_messages (group_id,from_id,body,ts) VALUES (?,?,?,?)', g.id, user.id, text, ts).lastInsertRowid);
+  active(user); const g = gOf(user, params.id); const text = S.cleanChat(vText(body.body || '', { min: body.file ? 0 : 1, max: 500, field: 'Message' }));
+  if (text) { const ok = S.chatAllowed(user.id, text); if (!ok.ok) throw new HttpError(429, ok.reason); }
+  const att = body.file ? takeFile(user, body.file, { to_group: g.id }) : null; const file = att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null;
+  const ts = nowMs(); const id = Number(q.run('INSERT INTO chat_group_messages (group_id,from_id,body,ts,att_id) VALUES (?,?,?,?,?)', g.id, user.id, text, ts, att?.id || null).lastInsertRowid);
   q.run('UPDATE chat_group_members SET last_read=? WHERE group_id=? AND user_id=?', id, g.id, user.id);
-  gNotify(g.id, { t: 'gm', group: g.id, name: g.name, from: user.username, body: text, ts, id }, user.id); return { id };
+  gNotify(g.id, { t: 'gm', group: g.id, name: g.name, from: user.username, body: text, ts, id, file }, user.id); return { id, file };
 });
 route('POST', '/api/groups/:id/members', { auth: 'user', rl: ['gadd', 30, 3600_000] }, ({ user, params, body }) => {
   active(user); const g = gOf(user, params.id); if (g.owner_id !== user.id) throw new HttpError(403, 'Only the group owner can add people');
