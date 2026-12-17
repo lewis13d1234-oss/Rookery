@@ -24,7 +24,7 @@ const reg = (u, ip) => fetch(base + 'api/auth/register', { method: 'POST', heade
   ok(await ben.locator('.pending:not([hidden])').count() === 0, 'the waiting file is cleared after sending');
   await ann.setInputFiles('.composer input[type=file]', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await ann.fill('.msg-input', 'my notes'); await ann.press('.msg-input', 'Enter');
   await ben.waitForSelector('.bubble .chat-file:has-text("notes.txt")', { timeout: 8000 }); ok(await ben.locator('.bubble:has(.chat-file) span:has-text("my notes")').count() === 1, 'other files arrive as a download with their caption');
-  await ann.click('.chat-head button:has-text("👥")'); await ann.waitForSelector('.group-people .gp'); ok(await ann.locator('.group-people .gp').count() === 2, 'the owner sees both people');
+  await ann.click('.chat-head button[aria-label="Members"]'); await ann.waitForSelector('.group-people .gp'); ok(await ann.locator('.group-people .gp').count() === 2, 'the owner sees both people');
   await ann.click('.group-people button:has-text("Remove")'); await ben.waitForFunction(() => location.hash === '#/messages', null, { timeout: 8000 }); ok(true, 'a removed member is taken out of the group');
   await ben.waitForTimeout(500); ok(await ben.locator('.thread.group').count() === 0, 'and it disappears from their list');
   ok(errs.length === 0, 'no console errors ' + errs.join('|')); await b.close(); console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

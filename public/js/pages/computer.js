@@ -1,4 +1,4 @@
-import { h, clear, toast, confirmBox, avatar, fmtClock, drawToggle } from '../util.js';
+import { h, clear, toast, confirmBox, avatar, fmtClock, drawToggle, flairName, flairTag } from '../util.js';
 import { state, post } from '../api.js';
 import { Board } from '../board.js';
 import { celebrate } from '../confetti.js';
@@ -56,7 +56,7 @@ function playGame(root, ctx, o) {
   let coach = null, over = null, thinking = false, viewPly = null, board, clocks = [o.initial * 1000, o.initial * 1000], last = Date.now(), timer = null, token = 0, hintArrow = false, dead = false, saved = false;
   const topClock = clockEl(), botClock = clockEl(), boardHost = h('div'), movesEl = h('div', { class: 'moves' }), banner = h('div'), status = h('div', { class: 'muted small' }), actions = h('div', { class: 'controls' });
   const cpuStrip = playerStrip(h('span', { class: 'avatar init bot', style: { width: '34px', height: '34px' } }, o.opp ? o.opp.icon : persona(o.level).icon), h('strong', null, o.opp ? `${o.opp.name} (coach)` : `${persona(o.level).name} (${lvl.name})`), `≈${o.opp ? o.opp.elo : lvl.approxElo}`, o.human === 'w' ? topClock : botClock);
-  const meStrip = playerStrip(avatar(state.user || { username: 'You' }, 34), h('strong', null, state.user?.username || 'You'), '', o.human === 'w' ? botClock : topClock);
+  const meStrip = playerStrip(avatar(state.user || { username: 'You' }, 34), h('strong', null, state.user ? [flairName(state.user.username), flairTag(state.user.username)] : 'You'), '', o.human === 'w' ? botClock : topClock);
   const varNote = h('div', { class: 'muted small var-note' }), coachHost = h('div'), top = h('div'), bot = h('div'); top.append(cpuStrip); bot.append(meStrip);
   const navBtns = h('div', { class: 'nav-btns' }, [['⏮', () => goto(0)], ['◀', () => goto((viewPly ?? chess.ply) - 1)], ['▶', () => goto((viewPly ?? chess.ply) + 1)], ['⏭', () => goto(null)]].map(([t, f]) => h('button', { class: 'btn small', onclick: f }, t)));
   root.append(h('div', { class: 'game-layout' }, h('div', { class: 'board-col' }, top, boardHost, bot), h('div', { class: 'side-panel' }, h('div', { class: 'card' }, h('strong', null, `Playing: ${o.human === 'w' ? 'White' : 'Black'}${o.mode === 'standard' ? '' : ' · ' + modeInfo(o.mode).name}`), h('div', { class: 'muted small' }, o.initial ? `Clock ${o.initial / 60}+${o.inc}` : 'No clock'), varNote, status), banner, coachHost, h('div', { class: 'card' }, h('p', { class: 'panel-title' }, 'Moves'), movesEl, navBtns), h('div', { class: 'card' }, actions))));

@@ -1,5 +1,6 @@
 // REST client, session/preferences store and the shared WebSocket connection.
 import { toast } from './util.js';
+import { FLAIR } from './util.js';
 import { showBanner, updateBanner } from './update-check.js';
 import { configureSound, play } from './sound.js';
 
@@ -56,6 +57,7 @@ export function emit(type, data) { for (const fn of state.listeners.get(type) ||
 
 // ---------------- websocket with auto-reconnect (+ server time offset for clocks)
 let backoff = 500, pingT;
+export async function loadFlair() { try { const r = await get('/api/flair'); for (const k of Object.keys(FLAIR)) delete FLAIR[k]; Object.assign(FLAIR, r.flair || {}); } catch { /* the static edition has no titles */ } }
 export function connectWs() {
   if (state.ws && state.ws.readyState <= 1) return;
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
@@ -80,6 +82,7 @@ export function initGlobalHandlers(navigate) {
   on('ws:notice', (m) => toast(m.text, 'info', 6000));
   on('ws:announce', (m) => m.refresh ? updateBanner() : showBanner('announce-banner', 'Announcement: ' + m.text, [['OK', (b) => b.remove()]]));
   on('ws:friend_request', (m) => { toast(`${m.from} sent you a friend request`, 'info', 6000); play('notify'); });
+  on('ws:flair', () => { loadFlair().then(() => emit('flair:changed')); });
   on('ws:gm', (m) => { if (m.from && !location.hash.startsWith('#/messages')) { toast(`👥 ${m.name || 'Group'} · ${m.from}: ${(m.body || (m.file ? '📎 ' + m.file.name : '')).slice(0, 60)}`, 'info', 5000); play('notify'); } });
   on('ws:dm', (m) => { if (!location.hash.startsWith('#/messages')) { toast(`✉ ${m.from}: ${(m.body || (m.file ? '📎 ' + m.file.name : '')).slice(0, 60)}`, 'info', 5000); play('notify'); } });
   on('ws:challenge', (m) => {

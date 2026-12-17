@@ -1,4 +1,5 @@
 // Tiny DOM helpers. Text is ALWAYS inserted with textContent / text nodes, never innerHTML, so user content cannot inject markup.
+import { iconize } from './drawings.js';
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   if (props) for (const [k, v] of Object.entries(props)) {
@@ -14,7 +15,7 @@ export function h(tag, props, ...kids) {
   return el;
 }
 export function append(el, kids) {
-  for (const k of kids.flat(Infinity)) { if (k == null || k === false) continue; el.append(k instanceof Node ? k : document.createTextNode(String(k))); }
+  for (const k of kids.flat(Infinity)) { if (k == null || k === false) continue; if (k instanceof Node) { el.append(k); continue; } const t = String(k), ic = iconize(el, t); if (ic) el.append(...ic); else el.append(document.createTextNode(t)); }
   return el;
 }
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -118,7 +119,24 @@ export function drawToggle(getBoard) {
   const b = h('button', { class: 'btn ghost small', type: 'button', title: 'Draw arrows and circles. While on, drag between squares for an arrow or tap one square for a circle. Hold Shift, Ctrl or Alt for other colours. Turning it off clears your drawings.', onclick: () => { const bd = getBoard(); if (!bd) return; bd.setDrawMode(!bd.drawMode); sync(); } }, '✏ Draw');
   sync(); return b;
 }
-export function userLink(name, extra) { return h('a', { class: 'ulink', href: '#/u/' + encodeURIComponent(name) }, name, extra); }
+// ---- custom titles and name styles the owner gives to players (filled from /api/flair by api.js)
+export const FLAIR = {};
+/** The player's name, in their colour and animation when they have one. */
+export function flairName(name) {
+  const fl = FLAIR[name]; if (!fl || (!fl.nameColor && fl.nameFx === 'none')) return document.createTextNode(name);
+  const el = h('span', { class: 'fl-name' + (fl.nameFx !== 'none' ? ' fx-' + fl.nameFx : '') }); if (fl.nameColor) el.style.setProperty('--nc', fl.nameColor);
+  if (fl.nameFx === 'wave') [...name].forEach((c, i) => { const l = h('span', { class: 'fl-l' }, c); l.style.animationDelay = i * 0.08 + 's'; el.append(l); }); else el.append(name);
+  return el;
+}
+/** The title pill that sits next to the name, or null. */
+export function flairTag(name) {
+  const fl = FLAIR[name]; if (!fl || !fl.tag) return null;
+  const el = h('span', { class: 'utag' + (fl.tagFx !== 'none' ? ' tfx-' + fl.tagFx : ''), title: 'Title' }, fl.tag); el.style.setProperty('--tc', fl.tagColor || '#81b64c'); return el;
+}
+export function userLink(name, extra) {
+  const link = h('a', { class: 'ulink', href: '#/u/' + encodeURIComponent(name) }, flairName(name), extra), tag = flairTag(name);
+  return tag ? h('span', { class: 'uflair' }, link, tag) : link;
+}
 export function tabs(items, active, onSelect) {
   const el = h('div', { class: 'tabs', role: 'tablist' }, items.map(([id, label]) => h('button', { class: 'tab' + (id === active ? ' active' : ''), role: 'tab', 'aria-selected': id === active, onclick: () => { $$('.tab', el).forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); }); const b = el.querySelector(`[data-id="${id}"]`); b.classList.add('active'); b.setAttribute('aria-selected', 'true'); onSelect(id); }, dataset: { id } }, label)));
   return el;

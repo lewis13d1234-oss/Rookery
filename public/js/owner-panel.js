@@ -1,6 +1,7 @@
 // Floating owner panel (bottom-left). Only created for the owner account; every action is also enforced and logged by the server.
 import { h, clear, toast, confirmBox, promptBox, cap } from './util.js';
 import { state, get, post, on } from './api.js';
+import { openFlairEditor } from './flair-editor.js';
 import { groupedBadges } from '/shared/badges.js';
 import { download } from './util.js';
 
@@ -35,6 +36,7 @@ async function render() {
       const u = await get(`/api/owner/users/${U()}`); const prot = u.owner || (u.role === 'coowner' && !state.user.owner);
       card.append(h('div', null, h('strong', null, u.username), ` · ${u.owner ? 'owner' : u.role} · ${u.status}${u.reason ? ' (' + u.reason + ')' : ''} · ${u.online ? 'online' : 'seen ' + ago(u.last_seen)}`),
         h('div', { class: 'muted' }, `${u.email || 'no email'} · joined ${ago(u.created_at)} · ${u.games} games`), h('div', { class: 'muted' }, u.ratings.map((r) => `${r.category} ${r.rating}`).join(' · ')),
+        (!prot || state.user.owner) ? h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => openFlairEditor(u.username) }, '✏ Title & name style')) : null,
         prot ? h('div', { class: 'muted' }, u.owner ? 'Protected: owner' : 'Protected: co-owner') : h('div', { class: 'row' },
           u.status === 'active' ? h('button', { class: 'btn small danger', onclick: run(async () => { await sure('Ban ' + u.username + '?', 'They are signed out and cannot sign in.', 'Ban'); return post(`/api/admin/users/${u.id}/status`, { status: 'banned', reason: 'Banned by the owner' }); }, 'Banned') }, 'Ban') : h('button', { class: 'btn small', onclick: run(() => post(`/api/admin/users/${u.id}/status`, { status: 'active' }), 'Restored') }, 'Unban'),
           h('select', { 'aria-label': 'Role', onchange: (e) => run(() => post(`/api/admin/users/${u.id}/role`, { role: e.target.value }), 'Role updated')() }, (state.user.owner ? ['user', 'mod', 'admin', 'coowner'] : ['user', 'mod', 'admin']).map((r) => h('option', { value: r, selected: r === u.role }, r === 'coowner' ? 'co-owner' : r))),

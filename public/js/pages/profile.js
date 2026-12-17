@@ -1,5 +1,7 @@
+import { flairName, flairTag } from '../util.js';
+import { openFlairEditor } from '../flair-editor.js';
 import { h, clear, toast, modal, confirmBox, avatar, medal, roleBadge, communityBadges, ago, fmtDate, CAT_ICON, cap, fmtTc, svgEl } from '../util.js';
-import { state, get, post, del, sendWs, on } from '../api.js';
+import { state, get, post, del, sendWs, on, emit } from '../api.js';
 import { modeInfo } from '/shared/modes.js';
 
 const CATS = ['bullet', 'blitz', 'rapid', 'classical', 'puzzle'];
@@ -24,6 +26,7 @@ export default async function profile(root, ctx) {
   const actions = h('div', { class: 'row profile-actions' });
   const draw = () => {
     clear(actions);
+    if (me && (me.owner || me.coowner)) actions.append(h('button', { class: 'btn', onclick: () => openFlairEditor(name, () => emit('flair:changed')) }, '✏ Title & name style'));
     if (mine) { actions.append(h('a', { class: 'btn', href: '#/settings' }, '⚙ Edit profile')); return; }
     if (!me) { actions.append(h('a', { class: 'btn primary', href: '#/login?next=' + encodeURIComponent('/u/' + u.username) }, 'Log in to interact')); return; }
     const r = d.rel || {};
@@ -61,7 +64,7 @@ export default async function profile(root, ctx) {
   root.append(
     h('section', { class: 'card profile-head' },
       avatar(u, 84),
-      h('div', { class: 'grow' }, h('h1', { class: 'profile-name' }, u.username, ' ', h('span', { title: u.country }, flag(u.country)), roleBadge(u), h('span', { class: 'dot ' + (u.online ? 'on' : ''), title: u.online ? 'Online' : 'Offline' })),
+      h('div', { class: 'grow' }, h('h1', { class: 'profile-name' }, flairName(u.username), flairTag(u.username), ' ', h('span', { title: u.country }, flag(u.country)), roleBadge(u), h('span', { class: 'dot ' + (u.online ? 'on' : ''), title: u.online ? 'Online' : 'Offline' })),
         u.badges?.length ? h('div', { class: 'profile-badges' }, communityBadges(u.badges, { compact: false })) : null,
         h('p', { class: u.bio ? '' : 'muted' }, u.bio || 'No bio yet.'),
         h('p', { class: 'muted small' }, 'Joined ' + new Date(u.created_at).toLocaleDateString([], { dateStyle: 'medium' }) + ' · ' + (u.online ? 'online now' : 'last seen ' + ago(u.last_seen))),

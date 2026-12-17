@@ -14,7 +14,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await A.goto(`${BASE}/#/u/${bn}`); await A.waitForSelector('.profile-head');
   ok((await A.locator('.profile-name').textContent()).includes(bn), 'profile renders username');
   ok((await A.locator('.rating-cards .stat').count()) === 5, 'five rating categories');
-  await A.click('text=＋ Add friend'); await A.waitForSelector('text=Request sent');
+  await A.click('text=Add friend'); await A.waitForSelector('text=Request sent');
   await B.goto(`${BASE}/#/friends`); await B.waitForSelector('text=Friend requests'); await B.click('button:has-text("Accept")'); await B.waitForSelector(`.person:has-text("${an}")`);
   ok(true, 'friend request sent and accepted across sessions');
   // --- DMs, with XSS payload
@@ -27,7 +27,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await B.fill('.msg-input', 'hello ada'); await B.press('.msg-input', 'Enter');
   await A.waitForSelector('.bubble.theirs:has-text("hello ada")', { timeout: 5000 }); ok(true, 'DM delivered live over WebSocket');
   // --- clubs
-  await A.goto(`${BASE}/#/clubs`); await A.click('text=＋ Create a club'); await A.fill('.modal input', 'Club ' + sfx); await A.fill('.modal textarea', '<b>bold</b> desc'); await A.click('.modal .btn.primary');
+  await A.goto(`${BASE}/#/clubs`); await A.click('text=Create a club'); await A.fill('.modal input', 'Club ' + sfx); await A.fill('.modal textarea', '<b>bold</b> desc'); await A.click('.modal .btn.primary');
   await A.waitForSelector('h1:has-text("Club ' + sfx + '")'); ok((await A.locator('section.card p').first().innerText()).includes('<b>'), 'club description escaped');
   const clubUrl = A.url();
   await B.goto(clubUrl); await B.click('button:has-text("Join club")'); await B.waitForSelector('text=Club chat');
@@ -55,7 +55,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     const txt = await A.locator('table.table').first().innerText(); ok(/1/.test(txt), 'standings show a score after the game: ' + txt.replace(/\s+/g, ' ').slice(0, 80));
   }
   // --- settings persistence
-  await A.goto(`${BASE}/#/settings`); await A.waitForSelector('.swatches'); await A.click('.swatch[aria-label="Board Moss"]'); await A.click('button:has-text("☀ Light")');
+  await A.goto(`${BASE}/#/settings`); await A.waitForSelector('.swatches'); await A.click('.swatch[aria-label="Board Moss"]'); await A.click('button:has-text("Light")');
   await A.waitForTimeout(600); await A.reload(); await A.waitForSelector('.swatches');
   ok((await A.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'light theme persisted after reload');
   ok((await A.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sq-dark').trim())) === '#769656', 'board colour persisted after reload');

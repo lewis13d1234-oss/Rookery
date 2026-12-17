@@ -2,7 +2,7 @@ import { h, $, clear, toast, avatar, spinner, errorBox, debounce } from './util.
 import { shown } from './hidden-pages.js';
 import { startOwnerPanel } from './owner-panel.js';
 import { startShortcuts } from './shortcuts.js';
-import { state, get, post, refreshMe, loadPrefs, applyPrefs, setPrefs, connectWs, initGlobalHandlers, on, sendWs } from './api.js';
+import { state, get, post, refreshMe, loadPrefs, applyPrefs, setPrefs, connectWs, loadFlair, initGlobalHandlers, on, sendWs } from './api.js';
 
 // Native append()/prepend() stringify null/false; make optional children (cond ? node : null) safe everywhere.
 for (const m of ['append', 'prepend']) { const orig = Element.prototype[m]; Element.prototype[m] = function (...n) { return orig.apply(this, n.filter((x) => x != null && x !== false)); }; }
@@ -111,6 +111,7 @@ async function boot() {
   startOwnerPanel(); startShortcuts();
   window.addEventListener('hashchange', route);
   window.addEventListener('keydown', (e) => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); $('.search-input')?.focus(); } });
+  await Promise.race([loadFlair(), new Promise((r) => setTimeout(r, 1200))]); on('flair:changed', () => route()); setInterval(() => loadFlair(), 5 * 60_000);
   route();
 }
 boot();

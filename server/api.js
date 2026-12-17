@@ -516,6 +516,21 @@ route('POST', '/api/messages', { auth: 'user', rl: ['dm', 40, 60_000] }, ({ user
   hub.sendUser(o.id, { t: 'dm', from: user.username, body: text, ts: nowMs(), id, file: att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null });
   return { id, file: att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null };
 });
+// ---- custom titles and name styles (set by the owner)
+const NAME_FX = ['none', 'glow', 'pulse', 'shimmer', 'rainbow', 'wave', 'flame'], TAG_FX = ['none', 'shine', 'pulse'];
+let flairCache = null, flairAt = 0;
+const flairMap = () => { if (!flairCache || Date.now() - flairAt > 60_000) { flairAt = Date.now(); flairCache = {}; for (const r of q.all('SELECT u.username, f.* FROM user_flair f JOIN users u ON u.id=f.user_id')) flairCache[r.username] = { tag: r.tag, tagColor: r.tag_color, nameColor: r.name_color, nameFx: r.name_fx, tagFx: r.tag_fx }; } return flairCache; };
+const hex = (v, field, blankOk) => { const x = String(v ?? '').trim(); if (!x && blankOk) return ''; if (!/^#[0-9a-fA-F]{6}$/.test(x)) throw bad(field + ' must be a colour like #81b64c'); return x.toLowerCase(); };
+route('GET', '/api/flair', {}, () => ({ flair: flairMap() }));
+route('PUT', '/api/admin/flair/:username', { auth: 'user' }, ({ user, params, body }) => {
+  needOwner(user); const t = userByName(params.username); guardTarget(user, t);
+  const tag = String(body.tag ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 16);
+  const nameColor = hex(body.nameColor, 'Name colour', true), tagColor = hex(body.tagColor || '#81b64c', 'Title colour', false);
+  const nameFx = String(body.nameFx || 'none'), tagFx = String(body.tagFx || 'none'); if (!NAME_FX.includes(nameFx) || !TAG_FX.includes(tagFx)) throw bad('Unknown animation');
+  if (!tag && !nameColor && nameFx === 'none') { q.run('DELETE FROM user_flair WHERE user_id=?', t.id); flairCache = null; audit(user, 'flair.clear', t.username); return { ok: true, flair: null }; }
+  q.run('INSERT INTO user_flair (user_id,tag,tag_color,name_color,name_fx,tag_fx,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET tag=excluded.tag, tag_color=excluded.tag_color, name_color=excluded.name_color, name_fx=excluded.name_fx, tag_fx=excluded.tag_fx, updated_at=excluded.updated_at', t.id, tag, tagColor, nameColor, nameFx, tagFx, nowMs());
+  flairCache = null; audit(user, 'flair.set', t.username, `${tag} ${nameColor} ${nameFx}/${tagFx}`); hub.broadcast?.({ t: 'flair' }); return { ok: true, flair: flairMap()[t.username] };
+});
 // ---- files, images and GIFs in messages
 const FILE_MAX = 5 * 1024 * 1024, FILE_QUOTA = 100 * 1024 * 1024, BLOCKED_EXT = /\.(exe|bat|cmd|com|scr|msi|vbs|vbe|ps1|jar|apk|dll|sh|app|pif|lnk|reg|hta|cpl)$/i;
 const sniff = (b) => { if (b.length > 12 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png'; if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'; if (b.length > 6 && b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif'; if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp'; return null; };

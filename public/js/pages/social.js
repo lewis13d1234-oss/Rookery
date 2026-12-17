@@ -1,4 +1,4 @@
-import { h, clear, toast, avatar, ago, userLink, spinner, errorBox } from '../util.js';
+import { h, clear, toast, avatar, ago, userLink, spinner, errorBox, flairName } from '../util.js';
 import { state, get, post, del, on, sendWs } from '../api.js';
 
 export async function friends(root, ctx) {
@@ -41,7 +41,7 @@ export async function messages(root, ctx) {
   let log, input;
   function bubble(m) {
     if (m.system) return h('div', { class: 'bubble system', title: new Date(m.ts).toLocaleString() }, m.body);
-    return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs') + (m.file?.image ? ' has-img' : ''), title: new Date(m.ts).toLocaleString() }, m.from && !m.mine ? h('b', { class: 'bfrom' }, m.from) : null, m.file ? fileView(m.file) : null, m.body ? h('span', null, m.body) : null);
+    return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs') + (m.file?.image ? ' has-img' : ''), title: new Date(m.ts).toLocaleString() }, m.from && !m.mine ? h('b', { class: 'bfrom' }, flairName(m.from)) : null, m.file ? fileView(m.file) : null, m.body ? h('span', null, m.body) : null);
   }
   const fmtSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
   function fileView(f) {
@@ -91,7 +91,7 @@ export async function messages(root, ctx) {
       };
       drawPeople();
       const leave = async () => { if (!confirm('Leave this group?')) return; try { await post(`/api/groups/${activeG}/leave`); location.hash = '#/messages'; } catch (e) { toast(e.message, 'error'); } };
-      pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), h('span', { class: 'gav', 'aria-hidden': 'true' }, '👥'), h('strong', { class: 'grow' }, r.group.name), h('button', { class: 'btn small ghost', onclick: () => { people.hidden = !people.hidden; } }, '👥 ' + r.members.length), h('button', { class: 'btn small ghost', onclick: leave }, 'Leave')), people, log, comp);
+      pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), h('span', { class: 'gav', 'aria-hidden': 'true' }, '👥'), h('strong', { class: 'grow' }, r.group.name), h('button', { class: 'btn small ghost', 'aria-label': 'Members', onclick: () => { people.hidden = !people.hidden; } }, '👥 ' + r.members.length), h('button', { class: 'btn small ghost', onclick: leave }, 'Leave')), people, log, comp);
       log.scrollTop = log.scrollHeight; loadThreads();
     } catch (e) { clear(pane); pane.append(errorBox(e.message)); }
   }
