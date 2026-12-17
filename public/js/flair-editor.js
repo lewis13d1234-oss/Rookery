@@ -6,7 +6,6 @@ const TAG_FX = [['none', 'None'], ['shine', 'Shine'], ['pulse', 'Pulse']];
 // Ready-made roles: one click fills the title, colours and animations, which can then be adjusted.
 export const PRESETS = [
   { tag: 'Foundation Team', tagColor: '#81b64c', nameColor: '#a8e063', nameFx: 'shimmer', tagFx: 'shine' },
-  { tag: 'Founder', tagColor: '#ffd24a', nameColor: '#ffd24a', nameFx: 'glow', tagFx: 'shine' },
   { tag: 'Developer', tagColor: '#5dc9ff', nameColor: '#5dc9ff', nameFx: 'none', tagFx: 'none' },
   { tag: 'Designer', tagColor: '#c084fc', nameColor: '#c084fc', nameFx: 'none', tagFx: 'none' },
   { tag: 'Moderator', tagColor: '#ff8a3d', nameColor: '#ff8a3d', nameFx: 'none', tagFx: 'none' },
