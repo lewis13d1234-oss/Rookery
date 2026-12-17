@@ -1,4 +1,5 @@
 import { h, clear, toast, avatar, ago, userLink, spinner, errorBox, flairName } from '../util.js';
+import { icon } from '../drawings.js';
 import { state, get, post, del, on, sendWs } from '../api.js';
 
 export async function friends(root, ctx) {
@@ -62,9 +63,22 @@ export async function messages(root, ctx) {
   function composer(placeholder) {
     pending = null; pendingBox = h('div', { class: 'pending row', hidden: true });
     const inp = h('input', { class: 'msg-input', placeholder, maxLength: 500, 'aria-label': 'Message', onkeydown: (e) => { if (e.key === 'Enter') send(); }, onpaste: (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { e.preventDefault(); setPending(f); } } });
-    const pick = h('input', { type: 'file', hidden: true, onchange: () => { if (pick.files[0]) setPending(pick.files[0]); pick.value = ''; } });
+    const pick = h('input', { type: 'file', class: 'pick-any', hidden: true, onchange: () => { if (pick.files[0]) setPending(pick.files[0]); pick.value = ''; } });
     input = inp;
-    return h('div', { class: 'composer' }, pendingBox, h('div', { class: 'row chat-input' }, h('button', { class: 'btn ghost attach-btn', title: 'Attach a picture, GIF or file', 'aria-label': 'Attach a file', onclick: () => pick.click() }, '📎'), pick, inp, h('button', { class: 'btn primary', onclick: send }, 'Send')));
+    const gifPick = h('input', { type: 'file', accept: 'image/gif', hidden: true, onchange: () => { if (gifPick.files[0]) { setPending(gifPick.files[0]); gifPop.hidden = true; } gifPick.value = ''; } });
+    const gifPop = h('div', { class: 'gif-pop card', hidden: true, role: 'dialog', 'aria-label': 'Choose a GIF' });
+    let gifs = null;
+    const drawGifs = async (q = '') => {
+      if (!gifs) { try { gifs = await (await fetch('/img/gifs/index.json')).json(); } catch { gifs = []; } }
+      const grid = gifPop.querySelector('.gif-grid'); clear(grid);
+      const list = gifs.filter((g) => g.label.toLowerCase().includes(q.toLowerCase()));
+      if (!list.length) grid.append(h('p', { class: 'muted small' }, 'No GIFs match. Try another word, or upload your own.'));
+      for (const g of list) grid.append(h('button', { class: 'gif-item', type: 'button', title: g.label, 'aria-label': 'Send GIF: ' + g.label, onclick: () => { gifPop.hidden = true; sendGif(g.id); } }, h('img', { src: `/img/gifs/${g.id}.gif`, alt: g.label, loading: 'lazy' })));
+    };
+    const gifSearch = h('input', { placeholder: 'Search GIFs', 'aria-label': 'Search GIFs', oninput: (e) => drawGifs(e.target.value) });
+    gifPop.append(h('div', { class: 'row gif-top' }, gifSearch, h('button', { class: 'btn small', type: 'button', onclick: () => gifPick.click() }, h('span', null, icon('up'), ' Upload a GIF'))), h('div', { class: 'gif-grid' }));
+    const gifBtn = h('button', { class: 'btn ghost attach-btn gif-btn', title: 'Send a GIF', 'aria-label': 'Send a GIF', 'aria-expanded': 'false', onclick: () => { gifPop.hidden = !gifPop.hidden; gifBtn.setAttribute('aria-expanded', String(!gifPop.hidden)); if (!gifPop.hidden) { drawGifs(gifSearch.value); gifSearch.focus(); } } }, icon('gif', 'big'));
+    return h('div', { class: 'composer' }, gifPop, pendingBox, h('div', { class: 'row chat-input' }, h('button', { class: 'btn ghost attach-btn', title: 'Attach a picture, GIF or file', 'aria-label': 'Attach a file', onclick: () => pick.click() }, '📎'), gifBtn, gifPick, pick, inp, h('button', { class: 'btn primary', onclick: send }, 'Send')));
   }
   pane.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files') && (active || activeG)) e.preventDefault(); });
   pane.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && (active || activeG)) { e.preventDefault(); setPending(f); } });
@@ -106,6 +120,13 @@ export async function messages(root, ctx) {
       pane.append(h('div', { class: 'chat-head row' }, h('a', { class: 'btn small ghost back-btn', href: '#/messages' }, '←'), avatar(r.user, 28), userLink(r.user.username)), log, comp);
       log.scrollTop = log.scrollHeight; loadThreads();
     } catch (e) { clear(pane); pane.append(errorBox(e.message)); }
+  }
+  async function sendGif(id) {
+    if (sending) return; sending = true;
+    try {
+      const out = activeG ? await post(`/api/groups/${activeG}/messages`, { gif: id }) : await post('/api/messages', { to: active, gif: id });
+      log.append(bubble({ mine: true, body: '', ts: Date.now(), file: out.file })); log.scrollTop = log.scrollHeight; loadThreads();
+    } catch (e) { toast(e.message, 'error'); } finally { sending = false; }
   }
   let sending = false;
   async function send() {

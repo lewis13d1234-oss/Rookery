@@ -64,3 +64,11 @@ tr.out td { opacity: .55; } .table tr.me td { background: color-mix(in srgb, var
 .chat-img { display: block; max-width: min(320px, 100%); max-height: 320px; border-radius: 8px; } .bubble.has-img { padding: 4px; } .bubble.has-img > span { display: block; padding: 4px 8px 4px; }
 .chat-img-link { display: block; line-height: 0; }
 .chat-file { display: flex; gap: 10px; align-items: center; color: inherit; text-decoration: none; padding: 4px 2px; } .chat-file .cf-ico { font-size: 1.6rem; } .chat-file .cf-txt { display: grid; min-width: 0; } .chat-file strong { overflow-wrap: anywhere; } .chat-file small { opacity: .7; }
+.composer { position: relative; }
+.gif-pop { position: absolute; left: 8px; right: 8px; bottom: 100%; margin-bottom: 6px; z-index: 5; padding: 10px; display: grid; gap: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45); } .gif-pop[hidden] { display: none; }
+.gif-top { gap: 8px; } .gif-top input { flex: 1; min-width: 0; }
+.gif-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; max-height: 240px; overflow-y: auto; }
+.gif-item { padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: none; cursor: pointer; line-height: 0; } .gif-item:hover, .gif-item:focus-visible { border-color: var(--accent); } .gif-item img { width: 100%; display: block; }
+.gif-btn .ic { width: 1.7em; height: 1.7em; }
+.gif-item { height: auto; min-height: 0; aspect-ratio: 13 / 8; } .gif-item img { height: 100%; object-fit: cover; }
+.gif-grid .gif-item { height: auto !important; min-height: 0 !important; align-self: start; display: block; }

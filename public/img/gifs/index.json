@@ -1,0 +1,58 @@
+[
+{
+"id": "gg",
+"label": "GG"
+},
+{
+"id": "nice",
+"label": "Nice move"
+},
+{
+"id": "oops",
+"label": "Oops"
+},
+{
+"id": "mate",
+"label": "Checkmate"
+},
+{
+"id": "hmm",
+"label": "Hmm"
+},
+{
+"id": "wow",
+"label": "Wow"
+},
+{
+"id": "rematch",
+"label": "Rematch"
+},
+{
+"id": "thanks",
+"label": "Thanks"
+},
+{
+"id": "hello",
+"label": "Hello"
+},
+{
+"id": "luck",
+"label": "Good luck"
+},
+{
+"id": "brilliant",
+"label": "Brilliant"
+},
+{
+"id": "blunder",
+"label": "Blunder"
+},
+{
+"id": "lol",
+"label": "LOL"
+},
+{
+"id": "bye",
+"label": "See you"
+}
+]

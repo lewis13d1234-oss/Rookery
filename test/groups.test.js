@@ -63,6 +63,11 @@ try {
   r = await A.api('POST', '/api/attachments', { to: 'gc_ben', name: '../../etc/passwd', data: Buffer.from('x').toString('base64') }); ok(r.j.file.name === 'passwd', 'folder tricks in names are removed');
   r = await B.api('POST', '/api/messages', { to: 'gc_ben', body: '', file: f4 }); ok(r.s === 400, 'you cannot send someone else\'s upload');
   r = await A.api('POST', '/api/messages', { to: 'gc_dan', body: '', file: f4 }); ok(r.s === 400, 'an upload only goes to the person it was prepared for');
+  r = await A.api('POST', `/api/groups/${pg}/messages`, { gif: 'gg' }); ok(r.s === 200 && r.j.file.mime === 'image/gif' && r.j.file.name === 'gg.gif', 'a built-in GIF can be sent to a group');
+  const gid = r.j.file.id; r = await B.raw('/api/files/' + gid); ok(r.s === 200 && r.type === 'image/gif', 'members can open it');
+  r = await D.raw('/api/files/' + gid); ok(r.s === 404, 'outsiders cannot');
+  r = await A.api('POST', '/api/messages', { to: 'gc_ben', gif: 'mate' }); ok(r.s === 200, 'a built-in GIF can be sent in a direct message');
+  r = await A.api('POST', '/api/messages', { to: 'gc_ben', gif: '../../package' }); ok(r.s === 400, 'only listed GIFs are accepted');
   r = await N.api('POST', '/api/attachments', { to: 'gc_ben', name: 'a.txt', data: 'eA==' }); ok(r.s === 401, 'uploading needs an account');
 } catch (e) { failed++; console.log('FAIL (exception)', e.message); }
 srv.kill(); for (const f of [DB, DB + '-wal', DB + '-shm']) try { fs.unlinkSync(f); } catch {}

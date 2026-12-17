@@ -508,10 +508,10 @@ route('GET', '/api/messages/with/:name', { auth: 'user' }, ({ user, params }) =>
   return { user: pub(o), messages: rows.map((m) => ({ id: m.id, mine: m.from_id === user.id, body: m.body, ts: m.ts, file: fileOut(m) })) };
 });
 route('POST', '/api/messages', { auth: 'user', rl: ['dm', 40, 60_000] }, ({ user, body }) => {
-  active(user); const o = userByName(body.to); const text = S.cleanChat(vText(body.body || '', { min: body.file ? 0 : 1, max: 500, field: 'Message' }));
+  active(user); const o = userByName(body.to); const text = S.cleanChat(vText(body.body || '', { min: body.file || body.gif ? 0 : 1, max: 500, field: 'Message' }));
   if (blockedEither(user.id, o.id)) throw new HttpError(403, 'You cannot message this user');
   if (text) { const ok = S.chatAllowed(user.id, text); if (!ok.ok) throw new HttpError(429, ok.reason); }
-  const att = body.file ? takeFile(user, body.file, { to_user: o.id }) : null;
+  const att = body.file ? takeFile(user, body.file, { to_user: o.id }) : body.gif ? gifFile(user, body.gif, { to_user: o.id }) : null;
   const id = Number(q.run('INSERT INTO messages (from_id,to_id,body,ts,att_id) VALUES (?,?,?,?,?)', user.id, o.id, text, nowMs(), att?.id || null).lastInsertRowid);
   hub.sendUser(o.id, { t: 'dm', from: user.username, body: text, ts: nowMs(), id, file: att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null });
   return { id, file: att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null };
@@ -540,6 +540,14 @@ function takeFile(user, id, dest) {
   const a = q.get('SELECT id,owner_id,to_user,to_group,name,mime,size,used FROM attachments WHERE id=?', String(id));
   if (!a || a.owner_id !== user.id || a.used || (dest.to_user ? a.to_user !== dest.to_user : a.to_group !== dest.to_group)) throw bad('That file is no longer available, attach it again');
   q.run('UPDATE attachments SET used=1 WHERE id=?', a.id); return a;
+}
+const GIF_DIR = new URL('../public/img/gifs/', import.meta.url);
+let gifIds = null; const gifList = () => (gifIds ||= new Set(JSON.parse(fs.readFileSync(new URL('index.json', GIF_DIR), 'utf8')).map((g) => g.id)));
+/** A built-in reaction GIF sent as a message: stored like any other file so the usual access rules apply. */
+function gifFile(user, id, dest) {
+  id = String(id); if (!gifList().has(id)) throw bad('Unknown GIF'); const data = fs.readFileSync(new URL(id + '.gif', GIF_DIR)); const aid = crypto.randomBytes(16).toString('hex');
+  q.run('INSERT INTO attachments (id,owner_id,to_user,to_group,name,mime,size,data,used,ts) VALUES (?,?,?,?,?,?,?,?,1,?)', aid, user.id, dest.to_user ?? null, dest.to_group ?? null, id + '.gif', 'image/gif', data.length, data, nowMs());
+  return { id: aid, name: id + '.gif', mime: 'image/gif', size: data.length };
 }
 route('POST', '/api/attachments', { auth: 'user', maxBody: 7_400_000, rl: ['upload', 30, 3600_000] }, ({ user, body }) => {
   active(user); const name = cleanName(body.name); if (BLOCKED_EXT.test(name)) throw bad('Programs and scripts cannot be sent here');
@@ -598,9 +606,9 @@ route('GET', '/api/groups/:id', { auth: 'user' }, ({ user, params }) => {
   return { group: { id: g.id, name: g.name, owner: g.owner_id === user.id, max: GROUP_MAX }, members: gMembers(g.id).map((u) => ({ ...pub(u), isOwner: u.id === g.owner_id })), messages: rows.map((m) => ({ id: m.id, mine: m.from_id === user.id, system: m.from_id == null, from: m.username, body: m.body, ts: m.ts, file: fileOut(m) })) };
 });
 route('POST', '/api/groups/:id/messages', { auth: 'user', rl: ['gmsg', 60, 60_000] }, ({ user, params, body }) => {
-  active(user); const g = gOf(user, params.id); const text = S.cleanChat(vText(body.body || '', { min: body.file ? 0 : 1, max: 500, field: 'Message' }));
+  active(user); const g = gOf(user, params.id); const text = S.cleanChat(vText(body.body || '', { min: body.file || body.gif ? 0 : 1, max: 500, field: 'Message' }));
   if (text) { const ok = S.chatAllowed(user.id, text); if (!ok.ok) throw new HttpError(429, ok.reason); }
-  const att = body.file ? takeFile(user, body.file, { to_group: g.id }) : null; const file = att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null;
+  const att = body.file ? takeFile(user, body.file, { to_group: g.id }) : body.gif ? gifFile(user, body.gif, { to_group: g.id }) : null; const file = att ? fileOut({ fid: att.id, fname: att.name, fmime: att.mime, fsize: att.size }) : null;
   const ts = nowMs(); const id = Number(q.run('INSERT INTO chat_group_messages (group_id,from_id,body,ts,att_id) VALUES (?,?,?,?,?)', g.id, user.id, text, ts, att?.id || null).lastInsertRowid);
   q.run('UPDATE chat_group_members SET last_read=? WHERE group_id=? AND user_id=?', id, g.id, user.id);
   gNotify(g.id, { t: 'gm', group: g.id, name: g.name, from: user.username, body: text, ts, id, file }, user.id); return { id, file };

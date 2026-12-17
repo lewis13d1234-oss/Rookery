@@ -19,11 +19,14 @@ const reg = (u, ip) => fetch(base + 'api/auth/register', { method: 'POST', heade
   await ben.fill('.msg-input', 'thanks!'); await ben.press('.msg-input', 'Enter');
   await ann.waitForSelector('.bubble:has-text("thanks!")', { timeout: 8000 }); ok(true, 'replies come back');
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
-  await ben.setInputFiles('.composer input[type=file]', { name: 'pic.png', mimeType: 'image/png', buffer: png }); await ben.waitForSelector('.pending:not([hidden])'); ok(true, 'a chosen file waits above the message box');
+  await ben.setInputFiles('.composer .pick-any', { name: 'pic.png', mimeType: 'image/png', buffer: png }); await ben.waitForSelector('.pending:not([hidden])'); ok(true, 'a chosen file waits above the message box');
   await ben.press('.msg-input', 'Enter'); await ann.waitForSelector('.bubble .chat-img', { timeout: 8000 }); ok(true, 'an image sent to the group shows up for everyone');
   ok(await ben.locator('.pending:not([hidden])').count() === 0, 'the waiting file is cleared after sending');
-  await ann.setInputFiles('.composer input[type=file]', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await ann.fill('.msg-input', 'my notes'); await ann.press('.msg-input', 'Enter');
+  await ann.setInputFiles('.composer .pick-any', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await ann.fill('.msg-input', 'my notes'); await ann.press('.msg-input', 'Enter');
   await ben.waitForSelector('.bubble .chat-file:has-text("notes.txt")', { timeout: 8000 }); ok(await ben.locator('.bubble:has(.chat-file) span:has-text("my notes")').count() === 1, 'other files arrive as a download with their caption');
+  await ben.click('.gif-btn'); await ben.waitForSelector('.gif-pop .gif-item'); ok(await ben.locator('.gif-pop .gif-item').count() >= 10, 'the GIF button opens a picker with the built-in GIFs');
+  await ben.fill('.gif-pop input[aria-label="Search GIFs"]', 'check'); ok(await ben.locator('.gif-pop .gif-item').count() === 1, 'the picker can be searched');
+  await ben.click('.gif-pop .gif-item'); await ann.waitForFunction(() => [...document.querySelectorAll('.bubble .chat-img')].some((i) => /\/api\/files\//.test(i.src)), null, { timeout: 8000 }); ok(await ben.locator('.gif-pop:visible').count() === 0, 'choosing a GIF sends it at once and closes the picker');
   await ann.click('.chat-head button[aria-label="Members"]'); await ann.waitForSelector('.group-people .gp'); ok(await ann.locator('.group-people .gp').count() === 2, 'the owner sees both people');
   await ann.click('.group-people button:has-text("Remove")'); await ben.waitForFunction(() => location.hash === '#/messages', null, { timeout: 8000 }); ok(true, 'a removed member is taken out of the group');
   await ben.waitForTimeout(500); ok(await ben.locator('.thread.group').count() === 0, 'and it disappears from their list');
