@@ -660,7 +660,7 @@ a[data-badge]::after { content: attr(data-badge); margin-left: auto; min-width: 
 /* ---- custom titles and name styles ---- */
 .uflair { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: baseline; }
 .fl-name { color: var(--nc, inherit); }
-.utag { display: inline-block; font-size: .68em; font-weight: 800; line-height: 1; letter-spacing: .02em; padding: .28em .6em; border-radius: 999px; color: var(--tc, #81b64c); background: color-mix(in srgb, var(--tc, #81b64c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tc, #81b64c) 55%, transparent); white-space: nowrap; vertical-align: .12em; position: relative; overflow: hidden; }
+.utag { display: inline-block; font-size: clamp(.58rem, .46em, .74rem); font-weight: 800; line-height: 1; letter-spacing: .03em; padding: .25em .55em; border-radius: 999px; color: var(--tc, #81b64c); background: color-mix(in srgb, var(--tc, #81b64c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tc, #81b64c) 55%, transparent); white-space: nowrap; vertical-align: .12em; position: relative; overflow: hidden; }
 .tfx-shine::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); transform: translateX(-120%); animation: fl-shine 2.8s ease-in-out infinite; }
 .tfx-pulse { animation: fl-tagpulse 1.8s ease-in-out infinite; }
 .fx-glow { text-shadow: 0 0 6px var(--nc, currentColor), 0 0 14px var(--nc, currentColor); }
@@ -678,3 +678,6 @@ a[data-badge]::after { content: attr(data-badge); margin-left: auto; min-width: 
 @keyframes fl-flame { from { text-shadow: 0 -1px 3px #ffb000, 0 -3px 7px #ff6a00, 0 -6px 12px #e8280a; } to { text-shadow: 0 -2px 5px #ffd24a, 0 -6px 11px #ff7a1a, 0 -9px 17px #ff3b0a; } }
 @media (prefers-reduced-motion: reduce) { .fx-pulse, .fx-shimmer, .fx-rainbow, .fx-wave .fl-l, .fx-flame, .tfx-shine::after, .tfx-pulse { animation: none; } .fx-shimmer, .fx-rainbow { color: var(--nc, inherit); -webkit-text-fill-color: currentColor; background: none; } }
 .flair-prev { padding: 14px; border-radius: 8px; background: var(--card2); font-size: 1.3rem; font-weight: 800; display: flex; align-items: center; gap: 8px; min-height: 52px; }
+
+.role-chips { display: flex; flex-wrap: wrap; gap: 6px; } .role-chip { font-size: .74rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; cursor: pointer; color: var(--tc); background: color-mix(in srgb, var(--tc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent); } .role-chip:hover, .role-chip:focus-visible { background: color-mix(in srgb, var(--tc) 30%, transparent); }
+.flair-prev .utag { font-size: .72rem; }

@@ -9,6 +9,9 @@ const reg = (u, ip) => fetch(base + 'api/auth/register', { method: 'POST', heade
   const boss = await login('boss'), pat = await login('fl_pat');
   await pat.goto(base + '#/u/fl_pat'); await pat.waitForSelector('.profile-name'); ok(await pat.locator('text=Title & name style').count() === 0, 'a normal player does not get the style button');
   await boss.goto(base + '#/u/fl_pat'); await boss.waitForSelector('.profile-name'); await boss.click('button:has-text("Title & name style")'); await boss.waitForSelector('.modal .flair-prev');
+  ok(await boss.locator('.role-chip').count() >= 15, 'the editor offers a set of ready-made roles');
+  await boss.click('.role-chip:has-text("Foundation Team")'); await boss.waitForSelector('.flair-prev .utag:has-text("Foundation Team")'); ok(await boss.inputValue('input[aria-label="Title"]') === 'Foundation Team' && await boss.locator('.flair-prev .fx-shimmer').count() === 1, 'one click on Foundation Team fills the title, colours and animations');
+  ok(await boss.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.flair-prev .utag')).fontSize) <= 12.5), 'titles are small');
   await boss.fill('input[aria-label="Title"]', 'Legend'); await boss.selectOption('select[aria-label="Name animation"]', 'shimmer'); await boss.selectOption('select[aria-label="Title animation"]', 'shine');
   await boss.waitForSelector('.flair-prev .utag:has-text("Legend")'); ok(await boss.locator('.flair-prev .fx-shimmer').count() === 1, 'the preview shows the title and animation as you edit');
   await boss.click('.modal button:has-text("Save")'); await boss.waitForSelector('.profile-name .utag:has-text("Legend")', { timeout: 8000 }); ok(true, 'after saving, the title sits next to the name on the profile');
