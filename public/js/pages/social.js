@@ -42,7 +42,7 @@ export async function messages(root, ctx) {
   let log, input;
   function bubble(m) {
     if (m.system) return h('div', { class: 'bubble system', title: new Date(m.ts).toLocaleString() }, m.body);
-    return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs') + (m.file?.image ? ' has-img' : ''), title: new Date(m.ts).toLocaleString() }, m.from && !m.mine ? h('b', { class: 'bfrom' }, flairName(m.from)) : null, m.file ? fileView(m.file) : null, m.body ? h('span', null, m.body) : null);
+    return h('div', { class: 'bubble ' + (m.mine ? 'mine' : 'theirs') + (m.file?.image ? ' has-img' : ''), title: new Date(m.ts).toLocaleString() }, m.from && !m.mine ? h('b', { class: 'bfrom' }, flairName(m.from)) : null, m.file ? fileView(m.file) : null, m.body ? h('span', null, document.createTextNode(m.body)) : null);
   }
   const fmtSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
   function fileView(f) {

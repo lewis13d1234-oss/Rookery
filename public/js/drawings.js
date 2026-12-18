@@ -38,7 +38,16 @@ export const ICONS = {
   send: '<path d="M3 11l18-8-8 18-2-8z"/>', plus: '<path d="M12 5v14M5 12h14"/>', chat: '<path d="M4 5h16v11H9.500L4 20z"/>', download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   knight: '<path d="M6 20h12M8 20c.5-3.500 1.500-5 3.500-7L9 11.500 6.500 13 4.500 11 9 5c1-1.500 2.500-2 4-2 3.500 1 5 4 5 8v9"/>' + F('<circle cx="12.500" cy="7.500" r=".9"/>'),
   pawn: '<circle cx="12" cy="7" r="3"/><path d="M9.500 13h5M10.500 13c-.5 3-2 4-2 7h7c0-3-1.500-4-2-7M7 20h10"/>',
-  rook: '<path d="M6 20h12M7.500 20l1-9h7l1 9M7 11V5h2.500v2h1.500V5h2v2h1.500V5H17v6z"/>', tick2: '<path d="M4 12.500l4 4L16 8M12 16.500l1 1L21 8"/>', dot: F('<circle cx="12" cy="12" r="4"/>'), ring: '<circle cx="12" cy="12" r="4.500"/>',
+  chick: '<circle cx="12" cy="13" r="6.500"/><path d="M12 6.500c-1-2.500-3.500-2.500-3.500-.5M12 6.500c1-2.500 3.500-2.500 3.500-.5M18.500 12.500l2.500 1-2.500 1M9.500 20v1.500M14.500 20v1.500"/>' + F('<circle cx="9.500" cy="12" r="1.100"/>'),
+  turtle: '<path d="M4 16a8 7 0 0 1 16 0zM8 16V9.500M12 16V9M16 16V9.500M3 16h18M20.500 13a2.300 2.300 0 1 1 2 3M6 16v2.500M17 16v2.500"/>',
+  fox: '<path d="M3 4l5 3.200h8L21 4l-1 9-8 8-8-8z"/>' + F('<circle cx="9" cy="12" r="1.100"/><circle cx="15" cy="12" r="1.100"/><path d="M10.500 16h3l-1.500 2z"/>'),
+  owl: '<path d="M5 4.500l3 2.500h8l3-2.500V15a7 6 0 0 1-14 0z"/><circle cx="9" cy="11" r="2"/><circle cx="15" cy="11" r="2"/><path d="M12 14l-1 2h2z"/>',
+  dragon: '<path d="M3 19c0-7 3-11 9.500-11L16 3.500l1 4.500 4.500 2-3.500 2c0 5-4 8-9.500 8H3zM13.500 11.500h.01M3 19h8"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', pause: '<path d="M8 5v14M16 5v14"/>', warning: '<path d="M12 3.500l10 17.500H2zM12 10v5M12 18h.01"/>',
+  thumb: '<path d="M7 11v9H3.500v-9zM7 11l4-7.500c2 0 3 1.500 2.500 3.500L13 10h6a2 2 0 0 1 2 2.500l-1.500 6A2 2 0 0 1 17.500 20H7"/>', smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14a4.500 4.500 0 0 0 8 0M9 9.500h.01M15 9.500h.01"/>',
+  leaf: '<path d="M5 19C5 9 11 4 20 4c0 9-5 15-13 15M5 19l8-8"/>', tree: '<path d="M12 21v-5M12 3l6 8h-3l4 6H5l4-6H6z"/>', sprout: '<path d="M12 21v-9M12 12C12 7 8 6 4 6c0 4 3 6 8 6zM12 14c0-4 3-6 8-6 0 4-3 6-8 6z"/>',
+  lotus: '<path d="M12 5c3 3 3 9 0 12-3-3-3-9 0-12zM4 9c5 0 8 3 8 8-5 0-8-3-8-8zM20 9c-5 0-8 3-8 8 5 0 8-3 8-8zM4 20h16"/>', ban: '<circle cx="12" cy="12" r="9"/><path d="M5.600 5.600l12.800 12.800"/>',
+  rook: '<path d="M"M6 20h12M7.500 20l1-9h7l1 9M7 11V5h2.500v2h1.500V5h2v2h1.500V5H17v6z"/>', tick2: '<path d="M4 12.500l4 4L16 8M12 16.500l1 1L21 8"/>', dot: F('<circle cx="12" cy="12" r="4"/>'), ring: '<circle cx="12" cy="12" r="4.500"/>',
 };
 // emoji (and symbol) → drawing
 const MAP = {
@@ -46,7 +55,7 @@ const MAP = {
   '🔍': 'search', '🔭': 'search', '▶': 'play', '◀': 'prev', '⏮': 'first', '⏭': 'last', '⚑': 'flag', '🏁': 'flag', '🏆': 'trophy', '🎲': 'dice', '👥': 'people', '👤': 'people', '🎉': 'sparkle', '✨': 'sparkle', '🔥': 'flame',
   '★': 'star', '⭐': 'star', '🤖': 'robot', '🧩': 'puzzle', '☀': 'sun', '☾': 'moon', '🌙': 'moon', '✉': 'mail', '⚡': 'bolt', '⏱': 'timer', '📘': 'book', '📖': 'book', '🤝': 'team', '⚔': 'swords', '🎯': 'target', '📋': 'clipboard',
   '🏛': 'columns', '✏': 'pencil', '☰': 'menu', '⌂': 'home', '⛰': 'mountain', '☠': 'skull', '📅': 'calendar', '🖥': 'monitor', '🛡': 'shield', '👀': 'eye', '🌊': 'wave', '🏅': 'medal', '⚙': 'gear', '🧭': 'compass', '📚': 'books',
-  '⏳': 'hourglass', '🧠': 'brain', '📈': 'chart', '📊': 'chart', '🎓': 'cap', '🔗': 'link', '📣': 'megaphone', '🎮': 'gamepad', '👑': 'crown', '📎': 'clip', '📄': 'file', '🖼': 'image', '♞': 'knight', '♟': 'pawn', '＋': 'plus', '➕': 'plus', '🧑‍🏫': 'cap',
+  '⏳': 'hourglass', '🧠': 'brain', '📈': 'chart', '📊': 'chart', '🎓': 'cap', '🔗': 'link', '📣': 'megaphone', '🎮': 'gamepad', '👑': 'crown', '📎': 'clip', '📄': 'file', '🐣': 'chick', '🐢': 'turtle', '🦊': 'fox', '🦉': 'owl', '🐉': 'dragon', '🐲': 'dragon', '🐴': 'knight', '🏰': 'rook', '🔒': 'lock', '👁': 'eye', '⏸': 'pause', '⚠': 'warning', '👍': 'thumb', '😀': 'smile', '🍁': 'leaf', '🌱': 'sprout', '🌿': 'leaf', '🌳': 'tree', '🧘': 'lotus', '🗿': 'mountain', '🚫': 'ban', '🥇': 'medal', '🥈': 'medal', '🥉': 'medal', '↑': 'up', '↓': 'down', '🖼': 'image', '♞': 'knight', '♟': 'pawn', '＋': 'plus', '➕': 'plus', '🧑‍🏫': 'cap',
 };
 const NS = 'http://www.w3.org/2000/svg';
 export function icon(name, cls = '') {
@@ -56,9 +65,11 @@ export function icon(name, cls = '') {
 const LEAD = new RegExp('^(' + Object.keys(MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')️?(?:\\s+|$)');
 const WHERE = new Set(['BUTTON', 'A', 'H1', 'H2', 'H3', 'H4', 'SUMMARY', 'LABEL']), WHERE_CLASS = /\b(ti|pb-ico|chip|pill|tab|tag|ico|nav-ico|opt-ico)\b/;
 /** Used by h(): turns "🔥 Blitz" inside a button, link or heading into [flame icon, " Blitz"]. Everything else (such as player-written text) is left alone. */
+const NEVER = new Set(['INPUT', 'TEXTAREA', 'OPTION', 'SCRIPT', 'STYLE', 'TITLE']);
 export function iconize(el, text) {
-  if (!(WHERE.has(el.tagName) || WHERE_CLASS.test(el.className?.baseVal ?? el.className ?? ''))) return null;
   const m = LEAD.exec(text); if (!m) return null; const name = MAP[m[1]]; if (!name) return null;
+  const alone = m[0].trim() === text.trim(); // a span holding just one emoji, such as a mascot or a mode symbol
+  if (!(WHERE.has(el.tagName) || WHERE_CLASS.test(el.className?.baseVal ?? el.className ?? '') || (alone && !NEVER.has(el.tagName)))) return null;
   const rest = text.slice(m[0].length); return rest ? [icon(name), ' ' + rest] : [icon(name)];
 }
 // Style for the icons, plus the same drawings as masks for the side-menu links that are drawn in CSS.
@@ -70,3 +81,6 @@ const NAV = { '/play': 'knight', '/puzzles': 'puzzle', '/learn': 'cap', '/openin
   for (const [p, n] of Object.entries(NAV)) css += `.main-nav a[data-nav="${p}"]::before{content:"";display:inline-block;width:1.35em;height:1.35em;background:currentColor;-webkit-mask:${mask(n)} center/contain no-repeat;mask:${mask(n)} center/contain no-repeat;filter:none;font-size:1rem;flex:none}\n`;
   const st = document.createElement('style'); st.id = 'rk-icons'; st.textContent = css; document.head.append(st);
 })();
+
+/** For text that is not built with h(): [icon, ' rest'] when the text starts with a known emoji, else [text]. */
+export function withIcon(text) { const m = LEAD.exec(text); if (!m || !MAP[m[1]]) return [text]; const rest = text.slice(m[0].length); return rest ? [icon(MAP[m[1]]), ' ' + rest] : [icon(MAP[m[1]])]; }

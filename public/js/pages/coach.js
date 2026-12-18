@@ -1,3 +1,4 @@
+import { withIcon } from '../drawings.js';
 // The Coach page: play a game against a coach (each has their own strength and personality).
 // Further down: the optional in-game helper, which uses whichever coach is chosen there.
 import { h } from '../util.js';
@@ -18,7 +19,7 @@ export default async function coachPage(root, ctx) {
   function draw() {
     const c = me();
     toggle.className = 'btn large' + (on ? '' : ' primary'); toggle.textContent = on ? 'Turn coach off' : 'Turn coach on'; toggle.setAttribute('aria-pressed', String(on));
-    status.textContent = on ? `${c.icon} ${c.name} is on. They will coach you in every game against the computer.` : 'The coach is off. Games against the computer are unassisted until you turn it on.';
+    status.replaceChildren(...withIcon(on ? `${c.icon} ${c.name} is on. They will coach you in every game against the computer.` : 'The coach is off. Games against the computer are unassisted until you turn it on.'));
     grid.replaceChildren(...COACHES.map((k) => h('button', { type: 'button', class: 'card coach-pick' + (k.id === who ? ' chosen' : ''), 'aria-pressed': String(k.id === who), onclick: () => { who = k.id; on = true; setCoachPref({ who, on }); kind = 'best'; draw(); } },
       h('span', { class: 'coach-icon big', 'aria-hidden': 'true' }, k.icon), h('strong', null, k.name), h('span', { class: 'muted small' }, k.about), h('span', { class: 'coach-quote' }, '“' + sample(k.id, 'mistake') + '”'), k.id === who ? h('span', { class: 'chip good' }, 'Your coach') : h('span', { class: 'btn small' }, 'Choose'))));
     kinds.replaceChildren(...SAMPLES.map(([k, t]) => h('button', { type: 'button', class: kind === k ? 'active' : '', onclick: () => { kind = k; draw(); } }, t)));
